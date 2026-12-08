@@ -9,4 +9,9 @@ pluginManagement {
 	}
 }
 
+plugins {
+	// Downloads a Java 25 JDK for the build when none is installed (Minecraft 26.3 needs Java 25).
+	id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
 rootProject.name = 'chatlink'

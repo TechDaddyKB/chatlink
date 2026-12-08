@@ -1,7 +1,7 @@
 # ChatLink in Cuebot
 
 These actions live in your Cuebot (created over Cuebot's MCP server). To set them up on another
-Cuebot, import `chatlink-actions.cuebot.txt` (Actions › Import). The C# step is also kept as
+Cuebot, open `chatlink-actions.cuebot` on **Settings › Import / Export**, tab **Import**. The C# step is also kept as
 [ingest.cs](ingest.cs) for reading and diffs.
 
 Needs the custom WebSocket server **ChatLink** on `127.0.0.1:9000`, path `/`, started with Cuebot.

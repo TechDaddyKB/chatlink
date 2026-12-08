@@ -38,3 +38,9 @@ hs_err_*.log
 replay_*.log
 *.hprof
 *.jfr
+
+# logs and tool caches
+*.log
+__pycache__/
+.kotlin/
+remappedSrc/

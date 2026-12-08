@@ -4,8 +4,13 @@
 	"version": "${version}",
 	"name": "ChatLink",
 	"description": "Streams your game stats to a stream bot (Cuebot) over WebSocket and lets chat give you things, spawn mobs and mess with your game.",
-	"authors": ["Tech Daddy"],
-	"license": "All-Rights-Reserved",
+	"authors": ["TechDaddyKB"],
+	"license": "MIT",
+	"contact": {
+		"homepage": "https://github.com/TechDaddyKB/chatlink",
+		"sources": "https://github.com/TechDaddyKB/chatlink",
+		"issues": "https://github.com/TechDaddyKB/chatlink/issues"
+	},
 	"icon": "assets/chatlink/icon.png",
 	"environment": "*",
 	"entrypoints": {

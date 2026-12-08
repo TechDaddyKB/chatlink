@@ -1,0 +1,2193 @@
+{
+  "format": "cuebot.bundle",
+  "version": 1,
+  "header": {
+    "name": "ChatLink for Minecraft",
+    "author": "TechDaddyKB",
+    "description": "ChatLink for Minecraft: stores the mod's stats in ~mc_<key>~ globals, refunds refused channel-point effects, and 39 test actions. Needs a custom WebSocket server named ChatLink on 127.0.0.1:9000.",
+    "bundleVersion": "",
+    "createdAt": "2026-12-08T17:04:02.2732423+00:00",
+    "generator": "Cuebot API"
+  },
+  "actions": [
+    {
+      "id": "6fa46d7f-8de7-49c5-b33e-e2ad2a478d67",
+      "name": "ChatLink - Ingest",
+      "group": "ChatLink",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "ChatLink",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [
+        {
+          "id": "11d3f021-2e19-4131-bc9a-b07fdf89cd70",
+          "type": "websocket.serverMessage",
+          "enabled": true,
+          "settings": {
+            "server": "ChatLink"
+          },
+          "alwaysRun": false,
+          "layout": null
+        }
+      ],
+      "subActions": [
+        {
+          "id": "d74fc72a-2b32-407a-96cc-eb581447be3e",
+          "type": "code.csharp",
+          "enabled": true,
+          "parameters": {
+            "code": "// ChatLink ingest: reads one message from the ChatLink mod and stores it in Cuebot globals.\n//   stats        -> ~mc_<key>~ for every stat (persisted), e.g. ~mc_deaths~, ~mc_days_since_death~\n//   hello        -> ~mc_connected~ ~mc_in_world~ ~mc_world~ ~mc_hardcore~ ~mc_mod_version~\n//   capabilities -> ~mc_cap_<key>~, e.g. ~mc_cap_paused~, ~mc_cap_fx_tnt~\n//   event        -> ~mc_last_event~, and %mcEvent% plus %mc_<field>% for later steps\n//   result       -> ~mc_last_result~; refused channel-point effects are refunded (Cancel)\n//   stat         -> ~mc_stat_<key>~ and %mcStatKey% %mcStatValue% %mcReqId%\nvar raw = Args.TryGetValue(\"message\", out var m) ? m?.ToString() ?? \"\" : \"\";\nSystem.Text.Json.JsonDocument doc;\ntry { doc = System.Text.Json.JsonDocument.Parse(raw); }\ncatch { await Cb.Log(\"ChatLink: message was not JSON: \" + raw, \"Warning\"); return false; }\nvar root = doc.RootElement;\nif (root.ValueKind != System.Text.Json.JsonValueKind.Object) return false;\n\nFunc<System.Text.Json.JsonElement, object> val = v =>\n{\n    switch (v.ValueKind)\n    {\n        case System.Text.Json.JsonValueKind.Number: return v.TryGetInt64(out var l) ? (object)l : v.GetDouble();\n        case System.Text.Json.JsonValueKind.True: return true;\n        case System.Text.Json.JsonValueKind.False: return false;\n        case System.Text.Json.JsonValueKind.String: return v.GetString() ?? \"\";\n        default: return v.ToString();\n    }\n};\nFunc<string, string> str = k => root.TryGetProperty(k, out var v) ? (v.ValueKind == System.Text.Json.JsonValueKind.String ? v.GetString() ?? \"\" : v.ToString()) : \"\";\n// Numbers and true/false go through the \"Set global variable\" step with autoType, so they are stored as real\n// numbers (overlay counters, greater-than checks). Text goes through globals.set, which never re-reads\n// %variables% inside viewer-supplied text.\nFunc<string, object, bool, Task> set = async (name, value, persisted) =>\n{\n    string typed = value switch\n    {\n        bool b => b ? \"true\" : \"false\",\n        long l => l.ToString(System.Globalization.CultureInfo.InvariantCulture),\n        double d => d.ToString(System.Globalization.CultureInfo.InvariantCulture),\n        _ => null\n    };\n    if (typed != null)\n        await Cb.Step(\"core.setGlobal\", new Dictionary<string, string> { [\"name\"] = name, [\"mode\"] = \"Value\", [\"value\"] = typed, [\"persisted\"] = persisted ? \"true\" : \"false\", [\"autoType\"] = \"true\" });\n    else\n        await Cb.Call(\"globals.set\", new { name, value = value?.ToString() ?? \"\", persisted });\n};\n\nvar type = str(\"type\");\nArgs[\"mcType\"] = type;\nArgs[\"mcEvent\"] = \"\";\nvar skip = new HashSet<string> { \"type\", \"v\", \"scope\", \"reason\" };\n\nswitch (type)\n{\n    case \"stats\":\n        foreach (var p in root.EnumerateObject())\n            if (!skip.Contains(p.Name)) await set(\"mc_\" + p.Name, val(p.Value), true);\n        await set(\"mc_last_update\", DateTime.Now.ToString(\"HH:mm:ss\"), false);\n        break;\n\n    case \"hello\":\n        await set(\"mc_connected\", true, false);\n        await set(\"mc_in_world\", str(\"in_world\").ToLowerInvariant() == \"true\", false);\n        await set(\"mc_world\", str(\"world\"), true);\n        await set(\"mc_hardcore\", str(\"hardcore\").ToLowerInvariant() == \"true\", true);\n        await set(\"mc_mod_version\", str(\"mod_version\"), true);\n        await set(\"mc_revive_mode\", str(\"revive_mode\"), true);\n        break;\n\n    case \"capabilities\":\n        foreach (var p in root.EnumerateObject())\n            if (p.Name != \"type\" && p.Name != \"v\") await set(\"mc_cap_\" + p.Name, val(p.Value), false);\n        break;\n\n    case \"event\":\n    {\n        var ev = str(\"event\");\n        Args[\"mcEvent\"] = ev;\n        foreach (var p in root.EnumerateObject()) Args[\"mc_\" + p.Name] = val(p.Value);\n        await set(\"mc_last_event\", ev, false);\n        if (ev == \"world_closed\") await set(\"mc_in_world\", false, false);\n        if (ev == \"paused\" || ev == \"resumed\") await set(\"mc_cap_paused\", ev == \"paused\", false);\n        if (ev == \"death\") await set(\"mc_last_death_message\", str(\"cause\"), true);\n        if (ev == \"advancement\") await set(\"mc_last_adv\", str(\"name\"), true);\n        await Cb.Log(\"ChatLink event: \" + raw, \"Info\");\n        break;\n    }\n\n    case \"result\":\n    {\n        foreach (var p in root.EnumerateObject()) Args[\"mc_\" + p.Name] = val(p.Value);\n        var status = str(\"status\");\n        var line = $\"{status} {str(\"effect\")} for {str(\"viewer\")}\" + (str(\"reason\") != \"\" ? $\" ({str(\"reason\")})\" : \"\") + (str(\"detail\") != \"\" ? $\": {str(\"detail\")}\" : \"\");\n        await set(\"mc_last_result\", line, false);\n        if (status == \"refused\" && str(\"refundable\") == \"true\" && str(\"rewardId\") != \"\" && str(\"redemptionId\") != \"\")\n        {\n            await Cb.Call(\"twitch.updateRedemption\", new { rewardId = str(\"rewardId\"), redemptionId = str(\"redemptionId\"), status = \"Cancel\" });\n            await Cb.Log(\"ChatLink: refunded \" + line, \"Info\");\n        }\n        else if (status == \"done\" && str(\"refundable\") == \"true\" && str(\"rewardId\") != \"\" && str(\"redemptionId\") != \"\")\n        {\n            await Cb.Call(\"twitch.updateRedemption\", new { rewardId = str(\"rewardId\"), redemptionId = str(\"redemptionId\"), status = \"Fulfil\" });\n        }\n        break;\n    }\n\n    case \"stat\":\n        await set(\"mc_stat_\" + str(\"key\"), root.TryGetProperty(\"value\", out var sv) ? val(sv) : \"\", false);\n        Args[\"mcStatKey\"] = str(\"key\");\n        Args[\"mcStatValue\"] = str(\"value\");\n        Args[\"mcReqId\"] = str(\"reqId\");\n        break;\n\n    case \"pong\":\n        await set(\"mc_last_pong\", DateTime.Now.ToString(\"HH:mm:ss\"), false);\n        break;\n}\nreturn true;\n",
+            "timeoutSeconds": "30",
+            "description": "Stores ChatLink stats, events and results in globals; refunds refused channel-point effects.",
+            "precompile": "true",
+            "delayedStart": "false",
+            "saveResult": "false"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "10e0dd9d-e0ef-4e84-bf46-e160f70beae9",
+      "name": "ChatLink - Connected",
+      "group": "ChatLink",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "ChatLink",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [
+        {
+          "id": "299eea6d-230a-4f9e-a027-b3ed57344390",
+          "type": "websocket.serverOpen",
+          "enabled": true,
+          "settings": {
+            "server": "ChatLink"
+          },
+          "alwaysRun": false,
+          "layout": null
+        }
+      ],
+      "subActions": [
+        {
+          "id": "5775173a-b60e-4dc5-8177-791402297b02",
+          "type": "core.setGlobal",
+          "enabled": true,
+          "parameters": {
+            "name": "mc_connected",
+            "mode": "Value",
+            "value": "true",
+            "persisted": "false",
+            "autoType": "true",
+            "storeIn": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "b5b41012-0b6b-4c11-914f-e562922a180a",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink: Minecraft connected from %remote%",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "8576586e-a86c-4489-a0df-a3b271c7b009",
+      "name": "ChatLink - Disconnected",
+      "group": "ChatLink",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "ChatLink",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [
+        {
+          "id": "367ec9e6-fe7b-4fda-bf6e-a5d183ca98f5",
+          "type": "websocket.serverClose",
+          "enabled": true,
+          "settings": {
+            "server": "ChatLink"
+          },
+          "alwaysRun": false,
+          "layout": null
+        }
+      ],
+      "subActions": [
+        {
+          "id": "3653f635-8d89-4eb7-9049-d8951b71e461",
+          "type": "core.setGlobal",
+          "enabled": true,
+          "parameters": {
+            "name": "mc_connected",
+            "mode": "Value",
+            "value": "false",
+            "persisted": "false",
+            "autoType": "true",
+            "storeIn": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "a9fcc673-1dc4-45bd-88bb-f4e843e508ef",
+          "type": "core.setGlobal",
+          "enabled": true,
+          "parameters": {
+            "name": "mc_in_world",
+            "mode": "Value",
+            "value": "false",
+            "persisted": "false",
+            "autoType": "true",
+            "storeIn": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "63f64682-b87e-4817-8e34-88a5adcb814f",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink: Minecraft disconnected",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "7cfc62b0-d022-447f-9445-2a34c1739387",
+      "name": "ChatLink Test - Ping",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "ff08c960-8c82-4937-84bb-f8547f257a7e",
+          "type": "core.comment",
+          "enabled": true,
+          "parameters": {
+            "text": "Mod answers with pong (sets ~mc_last_pong~)."
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "2463717e-bb22-4565-987f-e7f769fe157c",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"ping\", \"reqId\": \"test\"}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "a35c6f93-cca8-4e3f-b461-78b988f70a79",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Ping' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "ee0898bd-6155-4d3f-b53c-d4e920e9fc35",
+      "name": "ChatLink Test - Request all stats",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "9e7e2bfc-e709-46ce-8a67-f7f47d17cef8",
+          "type": "core.comment",
+          "enabled": true,
+          "parameters": {
+            "text": "Mod re-sends the full stats message."
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "f4792dd5-0d1d-4a39-9150-f22978a3e708",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"get_all\"}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "e8353e45-c235-4a72-ab23-b5a408dd0fb6",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Request all stats' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "acbec335-6101-4aa3-9793-98005c079a2b",
+      "name": "ChatLink Test - Get one stat (deaths)",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "eba5f755-9452-4eff-b6d8-ec86c7c77465",
+          "type": "core.comment",
+          "enabled": true,
+          "parameters": {
+            "text": "Mod answers a stat message (sets ~mc_stat_deaths~)."
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "2115a2bf-c251-4974-924d-537583cc6713",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"get\", \"key\": \"deaths\", \"reqId\": \"test\"}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "7282371f-aed8-43ac-8183-79f054d4076d",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Get one stat (deaths)' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "b98deec5-ecfb-4107-8861-a8b3d6bcb8a2",
+      "name": "ChatLink Test - Capabilities",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "d603c5d0-7451-44f1-8181-0a0b92a8d6a9",
+          "type": "core.comment",
+          "enabled": true,
+          "parameters": {
+            "text": "Mod re-sends what chat may do now."
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "691f5590-43b7-48d1-b5f9-d1202f424769",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"capabilities\"}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "4f54f3be-3b22-49dd-8aab-1a38de198511",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Capabilities' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "a13cc045-27b0-47f1-a6d0-ea9213fa262d",
+      "name": "ChatLink Test - Pause chat effects",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "4a6416e5-7cfc-49c8-8611-b9da451f4d8d",
+          "type": "core.comment",
+          "enabled": true,
+          "parameters": {
+            "text": "Panic pause from Cuebot."
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "82a80d1e-c192-4127-af1b-be88699c0330",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"pause\", \"viewer\": \"ChatLinkTest\"}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "903692d1-55ed-4ba1-ac77-8944e5904eca",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Pause chat effects' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "49c578b3-e7a9-4353-80ea-a47c5df4848f",
+      "name": "ChatLink Test - Resume chat effects",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "73af4a46-f80a-4640-9dff-c247183d54ae",
+          "type": "core.comment",
+          "enabled": true,
+          "parameters": {
+            "text": "Undo pause."
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "6397118d-fe3b-4aaf-b25b-b0430bd9ea20",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"resume\", \"viewer\": \"ChatLinkTest\"}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "be4bf022-f1ff-4e80-9dcb-093eda6f968a",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Resume chat effects' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "9ad7ce59-2caf-4aee-b2ab-c9b7a0936bdb",
+      "name": "ChatLink Test - Clear chat mobs",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "03e0b5c9-6eea-462a-bcdd-4542bd9c2c50",
+          "type": "core.comment",
+          "enabled": true,
+          "parameters": {
+            "text": "Removes every chat-spawned mob."
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "747588a3-90ac-459f-82de-cb94c3098d62",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"clear_mobs\", \"viewer\": \"ChatLinkTest\"}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "fad7e9ad-c9b6-42d3-a852-fb7f58366dad",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Clear chat mobs' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "79debd20-8518-4884-99bc-57e002567d9d",
+      "name": "ChatLink Test - Revive",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "30574b82-0e38-4f3c-94e0-1ed791163560",
+          "type": "core.comment",
+          "enabled": true,
+          "parameters": {
+            "text": "Revives you in chat revive mode (refused if not dead)."
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "f6941d9d-9dac-41b6-8a82-dc59172becbc",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"revive\", \"viewer\": \"ChatLinkTest\"}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "2afb53f3-4d8a-4430-b10a-05bb622ecbe5",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Revive' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "89b5f16e-e4d2-4bda-b8b8-973021a77e3f",
+      "name": "ChatLink Test - Heal (points)",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "f5cadbfa-ea89-4422-a1a8-26685fb259f5",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"heal\", \"viewer\": \"ChatLinkTest\", \"refundable\": true}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "9bd1efdc-d62b-4218-a479-b8987f54e2d8",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Heal (points)' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "d3d3c1da-4404-41f2-bc2c-05995ee10c85",
+      "name": "ChatLink Test - Feed (points)",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "102cb13a-8e8b-4247-8165-a217e0a201eb",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"feed\", \"viewer\": \"ChatLinkTest\", \"refundable\": true}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "2dcdb49b-db56-431f-8710-3dd93382ebe1",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Feed (points)' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "1fb59c9a-6ce2-477b-8c4a-a77c081afe9d",
+      "name": "ChatLink Test - Gift useful item (points)",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "b144a033-4cd5-42be-9d12-bd1414e3cc4d",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"give\", \"viewer\": \"ChatLinkTest\", \"refundable\": true, \"tier\": \"useful\"}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "89cbb0fc-0c10-4899-9fbd-f5c5017a07c9",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Gift useful item (points)' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "575efa06-5049-4de6-96ab-304e7cf36d3f",
+      "name": "ChatLink Test - Gift rare item (points)",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "76f97c75-9670-480c-a85b-429ab2514d94",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"give\", \"viewer\": \"ChatLinkTest\", \"refundable\": true, \"tier\": \"rare\"}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "f6ddb574-56d9-4b3c-bd23-ca3bcc157aba",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Gift rare item (points)' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "98c66812-1aa3-4cd5-a3f6-2d11db2442f2",
+      "name": "ChatLink Test - Buff random (points)",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "960245cd-b4d4-4f26-9bef-ac2f90f2640b",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"buff\", \"viewer\": \"ChatLinkTest\", \"refundable\": true, \"seconds\": 30}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "215180ea-53f9-46f2-9bcd-4fc10baa6485",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Buff random (points)' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "82ccab1e-d4cc-4356-a67a-1aef7102a185",
+      "name": "ChatLink Test - Pet wolf (points)",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "35f4f409-117d-4d96-bedf-39a97cb593c0",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"pet\", \"viewer\": \"ChatLinkTest\", \"refundable\": true, \"mob\": \"wolf\"}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "281a0102-c834-4e5b-ade1-8443073be88a",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Pet wolf (points)' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "f68e1022-0c2e-4e60-9520-4cedd90a4120",
+      "name": "ChatLink Test - Spawn passive mob (points)",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "5035c391-cba0-479c-bb5c-57f24ce6ee48",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"spawn_passive\", \"viewer\": \"ChatLinkTest\", \"refundable\": true, \"count\": 2}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "474a33a9-4f30-4415-ae8b-afe19a7fa00f",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Spawn passive mob (points)' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "bd817c38-aa50-47cf-899b-6f93bda04f4f",
+      "name": "ChatLink Test - Spawn low mob (points)",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "89ad6917-ae50-4c95-b7c2-2fc9bd52f634",
+          "type": "core.comment",
+          "enabled": true,
+          "parameters": {
+            "text": "Held by grace/low health if unsafe, refused after the wait."
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "ab1f2c7e-d2fc-4549-bb83-c286404a5d2b",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"spawn\", \"viewer\": \"ChatLinkTest\", \"refundable\": true, \"tier\": \"low\", \"count\": 2}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "bd75c14e-6dc6-4d4d-9b61-16c049469cdb",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Spawn low mob (points)' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "349304da-38e8-4e35-9f2b-e79804cd9a8a",
+      "name": "ChatLink Test - Spawn medium mob (points)",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "bfc5002e-357a-4d2b-b51d-882843fef553",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"spawn\", \"viewer\": \"ChatLinkTest\", \"refundable\": true, \"tier\": \"medium\"}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "ee10d480-d361-48b2-ad44-5cb53cfae242",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Spawn medium mob (points)' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "b84aa70f-73bd-4538-b062-06dba30f3dd0",
+      "name": "ChatLink Test - Spawn named creeper (points)",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "b82ef601-e3e8-4ef7-9d1c-bd0ab9c92f38",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"spawn\", \"viewer\": \"ChatLinkTest\", \"refundable\": true, \"mob\": \"creeper\"}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "3931c192-ce49-4f68-890b-2726b84826ac",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Spawn named creeper (points)' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "b70b4050-30be-4023-8111-2bb2e3ddcb2b",
+      "name": "ChatLink Test - Spawn high mob (bits)",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "886a07bb-5c15-4b03-961d-ac0bdb61fec7",
+          "type": "core.comment",
+          "enabled": true,
+          "parameters": {
+            "text": "Bits: queued, skips safety rails."
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "ff3de765-b1fe-4ebc-9edb-18260721cc38",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"spawn\", \"viewer\": \"ChatLinkTest\", \"source\": \"bits\", \"tier\": \"high\"}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "608eca6b-18b0-497d-a960-d139ebceb49e",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Spawn high mob (bits)' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "52f3a80c-1e14-487b-8a8b-5a6df4e077ea",
+      "name": "ChatLink Test - Spawn boss (bits)",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "95b74887-478f-47c1-92c6-db1af0711ebb",
+          "type": "core.comment",
+          "enabled": true,
+          "parameters": {
+            "text": "Held in the queue while the boss tier is off."
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "f07c75d7-18ee-4fb2-af3a-e9416014df10",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"spawn\", \"viewer\": \"ChatLinkTest\", \"source\": \"bits\", \"tier\": \"boss\"}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "965d77e5-146d-446b-bf2f-5befa0220858",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Spawn boss (bits)' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "efa72a79-41a8-4498-ad1e-70773d03e788",
+      "name": "ChatLink Test - Shuffle hotbar (points)",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "2b24fc71-ff39-4bbd-a1b3-826fc9a07b8e",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"shuffle_hotbar\", \"viewer\": \"ChatLinkTest\", \"refundable\": true}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "00bcab44-b813-4f8d-99c8-ad35b9870eb6",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Shuffle hotbar (points)' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "03762383-1688-42c1-94cf-81f2cc6cf892",
+      "name": "ChatLink Test - Swap hands (points)",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "5b2214aa-5f48-4aef-a400-3ab25e86a058",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"swap_hands\", \"viewer\": \"ChatLinkTest\", \"refundable\": true}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "bf4da602-17a3-46ec-9208-299fde12786a",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Swap hands (points)' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "41e2ba77-0b2b-4bf4-89d0-945bb1610a12",
+      "name": "ChatLink Test - Rename held item, with quotes (points)",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "1fabd41e-34fa-43b5-a132-c8052f56ecb0",
+          "type": "core.comment",
+          "enabled": true,
+          "parameters": {
+            "text": "Checks viewer text with quotes survives."
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "177dea9f-0a64-4891-8abb-11b404828d50",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"rename_item\", \"viewer\": \"ChatLinkTest\", \"refundable\": true, \"msg\": \"The \\\"Best\\\" Sword\"}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "560db734-5228-457c-b1d6-df98e768a167",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Rename held item, with quotes (points)' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "d688e1a2-0e2e-490a-8e5d-e08457087af0",
+      "name": "ChatLink Test - Junk fill 5 slots (points)",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "689dba4b-a582-44e8-a5c4-6f495be9c964",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"junk_fill\", \"viewer\": \"ChatLinkTest\", \"refundable\": true, \"count\": 5}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "41e59317-bd44-44cb-81c1-68b97ad08a55",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Junk fill 5 slots (points)' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "fa49ad44-866b-4a54-a201-5ca45480c2ca",
+      "name": "ChatLink Test - Weather thunder (points)",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "390a152f-05c8-4cc3-8577-827c9983eda8",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"weather\", \"viewer\": \"ChatLinkTest\", \"refundable\": true, \"type\": \"thunder\"}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "edfd3eda-0f92-4f53-bcda-2060ba6191ed",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Weather thunder (points)' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "a1ae30c8-f96c-40fa-901e-dfc6da959bbd",
+      "name": "ChatLink Test - Time skip to night (points)",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "4f2c1041-63d6-491d-8851-6da19c77c388",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"time\", \"viewer\": \"ChatLinkTest\", \"refundable\": true, \"to\": \"night\"}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "10954683-b35e-4027-8aa4-475a1c2faa1b",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Time skip to night (points)' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "cdcaf969-4506-4602-a535-e60dca4c8134",
+      "name": "ChatLink Test - Creeper hiss (points)",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "78366857-42bc-4efb-8242-fbd3b21426a1",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"creeper_hiss\", \"viewer\": \"ChatLinkTest\", \"refundable\": true}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "fb4af12f-aab9-4c0f-b8ef-27288d051407",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Creeper hiss (points)' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "d79d5244-36ee-4623-a1e2-adee8904326f",
+      "name": "ChatLink Test - Bad potion random (points)",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "a07480be-92f4-43cd-adb4-85a37f202bcb",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"potion\", \"viewer\": \"ChatLinkTest\", \"refundable\": true, \"seconds\": 10}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "cb9ffd8f-7ed8-4d0f-8388-436314362b7e",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Bad potion random (points)' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "67c10a05-e823-45ab-9a84-28a673402211",
+      "name": "ChatLink Test - Lightning nearby (points)",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "aaa7c33b-121c-478d-b8dc-e3cc444d5c49",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"lightning\", \"viewer\": \"ChatLinkTest\", \"refundable\": true}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "0ed67687-d8a0-4893-a996-360f91fac46a",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Lightning nearby (points)' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "ca690401-28c2-4714-89ff-adb429d2a867",
+      "name": "ChatLink Test - Launch (points)",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "90759ee0-3799-4820-b11e-6f0591103468",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"launch\", \"viewer\": \"ChatLinkTest\", \"refundable\": true, \"power\": 1}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "a6d8c2c9-a50d-4970-837e-d69c4af5f8d5",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Launch (points)' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "12b6a06e-2b1d-4ee4-9f79-8dc6d248305c",
+      "name": "ChatLink Test - Random teleport (points)",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "03347c5e-068b-406d-820c-05495e5e4128",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"random_tp\", \"viewer\": \"ChatLinkTest\", \"refundable\": true, \"radius\": 24}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "b4d72485-a1b9-44f6-8b88-15012c39985e",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Random teleport (points)' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "cd98529e-0d7d-40e2-9b5a-eda73bbb494a",
+      "name": "ChatLink Test - Spin (points)",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "5c83fad5-54a1-4b4b-8b90-60e32d2537a7",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"spin\", \"viewer\": \"ChatLinkTest\", \"refundable\": true, \"seconds\": 3}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "b4110522-6361-4a8b-a5fd-1af404a17398",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Spin (points)' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "f48d186e-516f-4ef2-8bb9-f275d5fedba9",
+      "name": "ChatLink Test - Title on screen (points)",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "84fc6c7c-6f5a-4433-8574-bb85eda4c554",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"title\", \"viewer\": \"ChatLinkTest\", \"refundable\": true, \"msg\": \"Hello from Cuebot!\"}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "90dc4d0c-168a-4451-b3cd-5ad99091f577",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Title on screen (points)' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "8146ed40-3333-44e6-9e25-a503b3306704",
+      "name": "ChatLink Test - TNT (bits)",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "a93c45c2-e427-4522-ac76-0da1cb8de236",
+          "type": "core.comment",
+          "enabled": true,
+          "parameters": {
+            "text": "Lethal tier: held while Lethal is off in settings."
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "681b8f76-c46e-4766-9e71-c24a29f9677c",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"tnt\", \"viewer\": \"ChatLinkTest\", \"source\": \"bits\"}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "ac01241a-d8de-4b9c-ac67-aeb8c001f986",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'TNT (bits)' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "e05c300a-da57-445c-afde-1399529e1caf",
+      "name": "ChatLink Test - Broken JSON from chat text",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "b560a475-d619-4b08-9b18-29e47f00649e",
+          "type": "core.comment",
+          "enabled": true,
+          "parameters": {
+            "text": "Unescaped quotes, like Cuebot sends %userInput% raw."
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "68cc2ea7-1a7b-4369-aa0c-50a7ee5eafcf",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\":\"title\",\"viewer\":\"ChatLinkTest\",\"refundable\":true,\"msg\":\"he said \"hi\" to me\"}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "6c4a1c96-e337-4a7b-b440-98d8df1e52d8",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Broken JSON from chat text' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "f10824a5-207d-40e8-a869-01ab24ebaec5",
+      "name": "ChatLink Test - Line form command",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "5e22ba11-7b16-4a5e-9263-5f6cc2fa58a8",
+          "type": "core.comment",
+          "enabled": true,
+          "parameters": {
+            "text": "The key=value form."
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "1b0029f3-f10b-4f0b-9bac-08087ed06402",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "give tier=junk viewer=ChatLinkTest source=bits",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "afce87e8-dfbf-4098-892b-b43b1790bc84",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Line form command' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "c0af3efb-7515-4fdb-8a8d-3af62be59c6c",
+      "name": "ChatLink Test - Unknown effect",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "b87221fc-885a-4a02-b6d6-fb0cb77fb539",
+          "type": "core.comment",
+          "enabled": true,
+          "parameters": {
+            "text": "Should come back refused unknown_effect."
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "e4142646-1f66-4372-b75f-7d0e13a62a5c",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"does_not_exist\", \"viewer\": \"ChatLinkTest\", \"refundable\": true}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "47bce686-229f-4bff-8f4d-6f57659e080f",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink test 'Unknown effect' sent to %sentCount% client(s)",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "dc5e9b69-4ff0-4c33-a393-730ab110b58a",
+      "name": "ChatLink Test - Safe tour (7 effects)",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "caa451de-62c2-4ed1-afb0-3db75500369a",
+          "type": "core.comment",
+          "enabled": true,
+          "parameters": {
+            "text": "Runs harmless effects 4 s apart, then asks for all stats."
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "3aa84799-6d80-4e82-b611-a4c8f999511c",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"heal\", \"viewer\": \"ChatLinkTest\", \"refundable\": true}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "d7499844-0592-4bdc-b894-0f526d749f60",
+          "type": "core.delay",
+          "enabled": true,
+          "parameters": {
+            "milliseconds": "4000",
+            "random": "false",
+            "to": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "d74b9b87-afc9-480e-891e-0ea8350ca89f",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"give\", \"viewer\": \"ChatLinkTest\", \"refundable\": true, \"tier\": \"useful\"}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "312433f4-28e3-48b6-ad49-9de4f36c7355",
+          "type": "core.delay",
+          "enabled": true,
+          "parameters": {
+            "milliseconds": "4000",
+            "random": "false",
+            "to": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "8365b35c-489d-4455-8382-50a32fd90821",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"spawn_passive\", \"viewer\": \"ChatLinkTest\", \"refundable\": true, \"count\": 2}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "6d61de1b-5156-4655-b9d4-b54779986753",
+          "type": "core.delay",
+          "enabled": true,
+          "parameters": {
+            "milliseconds": "4000",
+            "random": "false",
+            "to": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "0f7c8da3-3cdd-4aed-b2d8-df295007a0b9",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"weather\", \"viewer\": \"ChatLinkTest\", \"refundable\": true, \"type\": \"clear\"}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "c94f6902-cfd8-4b64-8305-258f95e009e5",
+          "type": "core.delay",
+          "enabled": true,
+          "parameters": {
+            "milliseconds": "4000",
+            "random": "false",
+            "to": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "3a51b5fa-1449-464d-9d6a-84b0175c5ec3",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"creeper_hiss\", \"viewer\": \"ChatLinkTest\", \"refundable\": true}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "9bdca097-6f93-45fe-8789-6223fcaa50f3",
+          "type": "core.delay",
+          "enabled": true,
+          "parameters": {
+            "milliseconds": "4000",
+            "random": "false",
+            "to": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "b10cfc74-d615-4444-a5f6-80575aaf589b",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"swap_hands\", \"viewer\": \"ChatLinkTest\", \"refundable\": true}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "27f9f07c-7bcf-414d-9717-3bd06bc083b0",
+          "type": "core.delay",
+          "enabled": true,
+          "parameters": {
+            "milliseconds": "4000",
+            "random": "false",
+            "to": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "26157b25-4993-44e3-87d9-c8e8696999a8",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"title\", \"viewer\": \"ChatLinkTest\", \"refundable\": true, \"msg\": \"ChatLink tour done\"}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "1d8cd5af-1331-4762-8205-21cd805269f1",
+          "type": "core.delay",
+          "enabled": true,
+          "parameters": {
+            "milliseconds": "4000",
+            "random": "false",
+            "to": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "7c777428-58ce-44b5-a4c5-1d04bf696f5e",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"get_all\"}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "8f9424d7-2ab2-43a8-83e2-10cff20b63c6",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink safe tour sent",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    },
+    {
+      "id": "78aae185-dc6d-40cc-870e-f435d236c5f4",
+      "name": "ChatLink Test - Bits burst (3 queued)",
+      "group": "ChatLink Tests",
+      "enabled": true,
+      "concurrent": false,
+      "queue": "",
+      "randomAction": false,
+      "concurrentSubActions": false,
+      "alwaysRun": false,
+      "excludeFromHistory": false,
+      "triggers": [],
+      "subActions": [
+        {
+          "id": "d0a94f48-4386-4017-9782-6a8ca73409d1",
+          "type": "core.comment",
+          "enabled": true,
+          "parameters": {
+            "text": "Three bits effects at once: they run one at a time (or all together in chaos mode)."
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "8229461c-b17f-4b9e-94f7-046e2ae03508",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"give\", \"viewer\": \"ChatLinkTest\", \"source\": \"bits\", \"tier\": \"junk\"}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "034125c4-3e0a-440c-ae94-e5a7f0eb607e",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"xp\", \"viewer\": \"ChatLinkTest\", \"source\": \"bits\", \"levels\": 2}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "35575924-783f-4ba9-abb2-34da36fb4899",
+          "type": "websocket.serverSend",
+          "enabled": true,
+          "parameters": {
+            "server": "ChatLink",
+            "message": "{\"cmd\": \"spawn_passive\", \"viewer\": \"ChatLinkTest\", \"source\": \"bits\"}",
+            "sessionId": ""
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        },
+        {
+          "id": "39225592-2e9d-4ca9-8bf9-817d89012979",
+          "type": "core.log",
+          "enabled": true,
+          "parameters": {
+            "message": "ChatLink bits burst sent",
+            "level": "Info"
+          },
+          "branches": {},
+          "weight": 1,
+          "layout": null
+        }
+      ],
+      "layout": null
+    }
+  ],
+  "queues": [],
+  "commands": [],
+  "timers": [],
+  "globals": [],
+  "isEmpty": false
+}

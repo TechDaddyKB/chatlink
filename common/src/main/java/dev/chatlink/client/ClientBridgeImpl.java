@@ -4,7 +4,6 @@ import dev.chatlink.ChatLinkRuntime;
 import dev.chatlink.core.ClientBridge;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.toasts.SystemToast;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 
@@ -30,7 +29,10 @@ final class ClientBridgeImpl implements ClientBridge {
 		Minecraft mc = Minecraft.getInstance();
 		mc.execute(() -> {
 			if (cfg.feedbackToast) SystemToast.addOrUpdate(ClientCompat.toasts(mc), TOAST, Component.literal(title), Component.literal(body));
-			if (cfg.feedbackSound) mc.getSoundManager().play(SimpleSoundInstance.forUI(harmful ? SoundEvents.NOTE_BLOCK_BASS : SoundEvents.NOTE_BLOCK_PLING, harmful ? 0.7f : 1.4f));
+			if (cfg.feedbackSound) {
+				var sound = ClientCompat.uiSound(harmful ? SoundEvents.NOTE_BLOCK_BASS : SoundEvents.NOTE_BLOCK_PLING, harmful ? 0.7f : 1.4f);
+				if (sound != null) mc.getSoundManager().play(sound);
+			}
 		});
 	}
 

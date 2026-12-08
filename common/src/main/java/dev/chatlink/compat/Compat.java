@@ -31,6 +31,31 @@ public final class Compat {
 		return EntityType.getKey(type).getPath().equals(path);
 	}
 
+	/**
+	 * A command text argument: Minecraft's own StringArgument from 26.4 on (it only accepts its own
+	 * argument types there), Brigadier's StringArgumentType before.
+	 */
+	@SuppressWarnings("unchecked")
+	public static com.mojang.brigadier.arguments.ArgumentType<String> textArgument(boolean greedy) {
+		String factory = greedy ? "greedyString" : "word";
+		try {
+			Class<?> c = Class.forName("net.minecraft.commands.arguments.StringArgument");
+			return (com.mojang.brigadier.arguments.ArgumentType<String>) c.getMethod(factory).invoke(null);
+		} catch (ReflectiveOperationException e) {
+			return greedy ? com.mojang.brigadier.arguments.StringArgumentType.greedyString() : com.mojang.brigadier.arguments.StringArgumentType.word();
+		}
+	}
+
+	/** 26.4 accepts only its own suggestion providers, so custom tab completion is left out there. */
+	public static boolean customSuggestionsAllowed() {
+		try {
+			Class.forName("net.minecraft.commands.suggestions.CustomSuggestion");
+			return false;
+		} catch (ClassNotFoundException e) {
+			return true;
+		}
+	}
+
 	public static Component advancementTitle(DisplayInfo d) {
 		return (Component) call(d, "title", "getTitle");
 	}

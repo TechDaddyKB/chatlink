@@ -37,7 +37,7 @@ fi
 # first; either would stop quick play. Turn them off before launching.
 mkdir -p "$run"
 touch "$run/options.txt"
-for kv in onboardAccessibility:false tutorialStep:none narrator:0; do
+for kv in onboardAccessibility:false tutorialStep:none narrator:0 pauseOnLostFocus:false; do
 	key=${kv%%:*}
 	if grep -q "^$key:" "$run/options.txt"; then sed -i "s/^$key:.*/$kv/" "$run/options.txt"; else echo "$kv" >> "$run/options.txt"; fi
 done
@@ -69,10 +69,13 @@ while kill -0 $mock 2>/dev/null; do
 	sleep 2
 done
 if ! kill -0 $mock 2>/dev/null; then wait $mock; result=$?; fi
+# The checks can finish before the first frame is drawn; give the status line a moment.
+for _ in $(seq 1 15); do grep -q "ChatLink status line drawn" "$log.game.log" 2>/dev/null && break; sleep 2; done
 kill -TERM -- -"$game" 2>/dev/null; sleep 5; kill -KILL -- -"$game" 2>/dev/null
 wait $game 2>/dev/null
 
 grep -E '\*\* (got|TIMEOUT|expect|script)' "$log.mock.log"
+if grep -q "ChatLink status line drawn" "$log.game.log"; then echo "** status line drawn"; else echo "** status line NOT drawn"; result=1; fi
 # Both mixins must have been applied (logged by ChatLinkMixinPlugin).
 for m in PlayerAdvancementsMixin ServerGamePacketListenerImplMixin; do
 	if grep -q "ChatLink mixin applied: $m" "$log.game.log"; then echo "** mixin $m applied"; else echo "** mixin $m NOT applied"; result=1; fi

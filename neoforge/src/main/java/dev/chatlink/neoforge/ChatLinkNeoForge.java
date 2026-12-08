@@ -50,7 +50,7 @@ public final class ChatLinkNeoForge {
 			if (!e.getEntity().level().isClientSide() && !ChatLinkHooks.allowDamage(e.getEntity(), e.getSource())) e.setCanceled(true);
 		});
 		bus.addListener((LivingDamageEvent.Post e) -> {
-			if (!e.getEntity().level().isClientSide()) ChatLinkHooks.afterDamage(e.getEntity(), e.getSource(), e.getInflictedDamage());
+			if (!e.getEntity().level().isClientSide()) ChatLinkHooks.afterDamage(e.getEntity(), e.getSource(), damageTaken(e));
 		});
 		bus.addListener((PlayerEvent.PlayerChangedDimensionEvent e) -> {
 			if (e.getEntity() instanceof ServerPlayer p) ChatLinkHooks.changedDimension(p);
@@ -60,5 +60,16 @@ public final class ChatLinkNeoForge {
 		});
 		bus.addListener((RegisterCommandsEvent e) -> ChatLinkHooks.registerCommands(e.getDispatcher()));
 		ChatLink.LOG.info("ChatLink loaded (NeoForge)");
+	}
+
+	/** getInflictedDamage() in stable NeoForge 26.x, getNewDamage() in the 26.1.x betas. */
+	private static float damageTaken(LivingDamageEvent.Post e) {
+		for (String name : new String[]{"getInflictedDamage", "getNewDamage"}) {
+			try {
+				return (float) LivingDamageEvent.Post.class.getMethod(name).invoke(e);
+			} catch (ReflectiveOperationException ignored) {
+			}
+		}
+		return e.getOriginalDamage();
 	}
 }

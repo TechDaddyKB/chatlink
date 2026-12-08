@@ -8,6 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import net.minecraftforge.client.ConfigScreenHandler;
 import net.minecraftforge.client.event.AddGuiOverlayLayersEvent;
+import net.minecraftforge.client.gui.overlay.ForgeLayer;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.event.GameShuttingDownEvent;
 import net.minecraftforge.event.TickEvent;
@@ -28,7 +29,7 @@ final class ChatLinkForgeClient {
 			Keybinds.all().forEach(e::register);
 		});
 		AddGuiOverlayLayersEvent.BUS.addListener(e ->
-			e.getLayeredDraw().add(Identifier.fromNamespaceAndPath(ChatLink.MOD_ID, "status"), (g, delta) -> ChatLinkClientCore.drawHud(g)));
+			e.getLayeredDraw().add(Identifier.fromNamespaceAndPath(ChatLink.MOD_ID, "status"), ChatLinkClientCore.hudLayer(ForgeLayer.class)));
 		TickEvent.ClientTickEvent.Post.BUS.addListener(e -> ChatLinkClientCore.tick(Minecraft.getInstance()));
 		GameShuttingDownEvent.BUS.addListener(e -> ChatLinkClientCore.stopping());
 	}

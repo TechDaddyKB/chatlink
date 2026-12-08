@@ -2,8 +2,8 @@
 
 **Let your Twitch chat play Minecraft with you, and put your run's stats on stream.**
 
-ChatLink is a client-side [Fabric](https://fabricmc.net/) mod for **Minecraft 26.3**. It connects
-to your stream bot over a WebSocket and does two jobs:
+ChatLink is a client-side mod for **Minecraft 26.1 – 26.4** on **Fabric, Quilt, NeoForge and
+Forge**. It connects to your stream bot over a WebSocket and does two jobs:
 
 1. **Stats out.** It reports deaths, days since your last death, your longest streak, kills for
    every mob, travel, mining, advancements, fun stats and a chat leaderboard, for the current
@@ -78,7 +78,7 @@ did it), revive, new in-game day, new record streak, boss kill, advancement, pau
 - Three ways to handle a hardcore death: respawn normally, wait for chat to pay for a revive, or
   get back up where you fell.
 - In game: a small status line, toasts and sounds, colour-coded chat lines, mobs and gifts tagged
-  with the viewer's name. Everything is switchable in Mod Menu.
+  with the viewer's name. Everything is switchable in ChatLink's own settings screen.
 - It reconnects to your bot every 30 seconds if the connection drops, and re-sends everything when
   it comes back.
 
@@ -86,19 +86,54 @@ did it), revive, new in-game day, new record streak, boss kill, advancement, pau
 
 ## Requirements and install
 
-- Minecraft **26.3** with **Fabric Loader 0.20.1+** and **Fabric API**.
-- Java 25 (the game already runs on it).
-- Optional: **Mod Menu** and **YetAnotherConfigLib (YACL)** for the settings screen. Without them
-  you can edit `config/chatlink/chatlink.json` by hand.
+- Minecraft **26.1, 26.1.1, 26.1.2, 26.2, 26.3 or 26.4** (Java 25, which the game already uses).
+- One of these loaders:
+
+| Loader | Needs | Download |
+|---|---|---|
+| **Fabric** | Fabric Loader 0.18.4+ and **Fabric API** | `chatlink-fabric-<mc>-<version>.jar` |
+| **Quilt** | Quilt Loader 0.31+ and **Fabric API** (Quilt has no API of its own for 26.x) | the **Fabric** jar |
+| **NeoForge** | NeoForge for that Minecraft version | `chatlink-neoforge-<mc>-<version>.jar` |
+| **Forge** | Forge for that Minecraft version | `chatlink-forge-<mc>-<version>.jar` |
+
+- Pick the jar whose `<mc>` matches your Minecraft version exactly. A name ending in `-beta`
+  means the loader itself only has beta builds for that version.
+- Optional: **Mod Menu** (Fabric/Quilt) adds a settings button to the mod list. NeoForge and Forge
+  have one in their own Mods screen. `/chatlink config` opens the settings anywhere.
 - A bot with a WebSocket server: Cuebot, Streamer.bot or your own.
 
-**Install:** download `chatlink-<version>.jar` from
+**Install:** download the jar for your loader and version from
 [Releases](https://github.com/TechDaddyKB/chatlink/releases) (or [build it](#building-testing-contributing))
 and put it in your instance's `mods` folder (Prism Launcher: right-click the instance › Folder ›
 `minecraft/mods`).
 
-ChatLink is client-side. Version 1 works in **single-player worlds** (new or existing, hardcore
-or survival); multiplayer servers are planned.
+ChatLink is client-side. It works in **single-player worlds** (new or existing, hardcore or
+survival); multiplayer servers are planned.
+
+### Where it runs
+
+Tested in a real game client with ChatLink 0.2.0 (`tools/test-all.sh`): every loader and version
+below loads the mod, applies its mixins, draws the status line, and passes the smoke checks
+(join snapshot, channel-point and bits effects, mob spawns, stat requests, broken JSON, tier
+refusal). The full Fabric game test (every effect, reconnects, all revive modes, hardcore and
+survival worlds) passes on every version.
+
+| Minecraft | Fabric | Quilt | NeoForge | Forge |
+|---|---|---|---|---|
+| 26.1 | ✅ | ✅ | ✅ beta¹ | ✅ beta¹ |
+| 26.1.1 | ✅ | not tested² | ✅ beta¹ | ✅ beta¹ |
+| 26.1.2 | ✅ | not tested² | ✅ | ✅ |
+| 26.2 | ✅ | ✅ | ✅ | ✅ |
+| 26.3 | ✅ | ✅ | ✅ | ✅ |
+| 26.4 | ✅ | — ³ | ✅ beta¹ | — ⁴ |
+
+1. The loader only has beta builds for this version, so the jar is marked `-beta`.
+2. Quilt Loader runs the Fabric jar; only 26.1, 26.2 and 26.3 were tried (Quilt Loader 0.31.0-beta.6).
+3. Quilt Loader does not list 26.4 yet.
+4. Forge has no build for 26.4 yet.
+
+On 26.4, `/chatlink test` has no tab completion for effect names (26.4 only allows its own
+suggestion types); the command itself works.
 
 ---
 
@@ -107,7 +142,7 @@ or survival); multiplayer servers are planned.
 1. In your bot, create a **WebSocket server** on `127.0.0.1`, port `9000`, path `/`.
    ([Cuebot](#using-it-with-cuebot), [Streamer.bot](#using-it-with-streamerbot), [other](#using-it-with-anything-else))
 2. Start Minecraft. The status line in the top-left corner says **ChatLink ● live** when connected.
-   Different address? Mod Menu › ChatLink › Connection.
+   Different address? Open the settings (Mod Menu, the Mods screen, or `/chatlink config`) › Connection.
 3. Open a world. The mod sends every stat. Point your overlays at them.
 4. Make your rewards send commands, for example:
 
@@ -138,6 +173,7 @@ timed effect.
 | Command | Does |
 |---|---|
 | `/chatlink` or `/chatlink status` | Connection, pause state, queue, waiting effects, live chat mobs, grace time |
+| `/chatlink config` | Open the settings screen |
 | `/chatlink effects` | Every effect with its tier, and whether it is switched on |
 | `/chatlink test <effect> [key=value …]` | Run an effect now as yourself (ignores rails and switches) |
 | `/chatlink queue` / `queue fire` / `queue clear` | Show, run now, or throw away queued bits effects |
@@ -149,7 +185,8 @@ timed effect.
 
 ## Settings
 
-Mod Menu › ChatLink. Saved in `config/chatlink/chatlink.json`.
+Open with `/chatlink config`, Mod Menu's button (Fabric/Quilt), or the Config button in the Mods
+screen (NeoForge/Forge). Saved in `config/chatlink/chatlink.json`. Hover a setting for help.
 
 | Page | Settings |
 |---|---|
@@ -459,27 +496,36 @@ Things the protocol already supports:
 ```bash
 git clone https://github.com/TechDaddyKB/chatlink.git
 cd chatlink
-./gradlew build          # jar in build/libs/
+./gradlew collectJars              # Minecraft 26.3, every loader → dist/
+./gradlew collectJars -Pmc=26.1.2  # another version (one of versions/*.properties)
+tools/build-all.sh                 # every loader for every version → dist/
 ```
 
 Gradle runs itself on Java 25 and downloads one if needed; starting it with any Java 17+ is fine.
+Every push to GitHub builds all jars; pushing a tag such as `v0.2.0` publishes them as a release
+([workflow](.github/workflows/build.yml)).
 
-| Task | Does |
+| Command | Does |
 |---|---|
-| `./gradlew test` | Unit tests (command parser, bits queue) |
-| `./gradlew runClient` | A development copy of the game with ChatLink, Mod Menu and YACL |
-| `./gradlew runClientGameTest` | End-to-end test in a real client: hardcore and survival worlds against a built-in mock bot, every effect, the bits queue, reconnects and all revive modes. On Linux, `xvfb-run -a ./gradlew runClientGameTest` keeps the window hidden. |
-| `./gradlew runClientGameTest -PliveCuebot` | Opens a hardcore world connected to a real bot on `ws://127.0.0.1:9000/` for a few minutes, so you can fire the bot's test actions at it |
+| `./gradlew :common:test` | Unit tests (command parser, bits queue) |
+| `./gradlew :fabric:runClient` / `:neoforge:runClient` / `:forge:runClient` | A development copy of the game with ChatLink (add `-Pmc=...` for another version) |
+| `tools/smoke-test.sh <loader> <mc>` | Real client of that loader, straight into a world, against a mock bot: join snapshot, channel-point and bits effects, mob spawns, stat requests, broken JSON, tier refusal, both mixins applied, status line drawn |
+| `tools/test-all.sh --gametest` | The smoke test for every loader on every version, plus the full Fabric game test per version |
+| `./gradlew :fabric:runClientGameTest` | Full end-to-end test: hardcore and survival worlds, every effect, the bits queue, reconnects, all revive modes |
+| `./gradlew :fabric:runClientGameTest -PliveCuebot` | A hardcore world connected to a real bot on `ws://127.0.0.1:9000/` for a few minutes, so you can fire the bot's test actions at it |
+| `python3 tools/quilt_smoke.py <mc> --loader <quilt> --fabric-api <ver> --jar <fabric jar> --java <java25>` | The smoke test on Quilt Loader |
+
+On Linux, run the game tests under `xvfb-run -a` to keep the windows hidden.
 
 Code layout:
 
-- `src/main/java/dev/chatlink/core`: settings, protocol, WebSocket client, bits queue (no game code).
-- `src/main/java/dev/chatlink/server`: stats, effects, safety rails, revives, the `/chatlink`
-  command. It runs on the game's built-in server and talks to the client only through
-  `ClientBridge`, so it can move to a real server later.
-- `src/client`: status line, keys, toasts, client-only tricks, settings screen.
-- `src/gametest`: the end-to-end test and its mock bot.
-- `cuebot/`: the Cuebot actions and their C# step.
+- `common/`: everything shared: settings, protocol, WebSocket client, bits queue, stats, effects,
+  safety rails, revives, `/chatlink`, the status line, keys and the settings screen.
+  `ChatLinkHooks` is the one place game events come in.
+- `fabric/`, `neoforge/`, `forge/`: a few small classes each that pass the loader's events to
+  `ChatLinkHooks`. `fabric/src/gametest` holds the end-to-end test.
+- `versions/`: one file per Minecraft version with the loader and API versions to build against.
+- `cuebot/`: the Cuebot actions and their C# step. `tools/`: mock bot and test scripts.
 
 Issues and pull requests are welcome.
 
@@ -487,7 +533,7 @@ Issues and pull requests are welcome.
 
 ## Limits and status
 
-- **Version 0.1.0.** Minecraft 26.3, Fabric only.
+- **Version 0.2.0.** Minecraft 26.1 – 26.4 on Fabric, Quilt, NeoForge and Forge (see [Where it runs](#where-it-runs)).
 - **Single-player only.** On a multiplayer server the mod does nothing yet; server support is planned.
 - Tested end to end with Cuebot 1.1.0. Not yet tested alongside every popular mod; Sodium, Iris,
   Lithium and C2ME are expected to be fine but report anything odd.

@@ -39,6 +39,8 @@ public class ChatLinkClientGameTest implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
 		this.ctx = context;
+		// A busy test machine can take focus away; the pause menu would then hold effects back.
+		context.runOnClient(mc -> mc.options.pauseOnLostFocus = false);
 		if (Boolean.getBoolean("chatlink.liveCuebot")) {
 			runLive();
 			return;

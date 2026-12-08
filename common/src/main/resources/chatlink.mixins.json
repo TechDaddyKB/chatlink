@@ -1,5 +1,6 @@
 {
 	"required": true,
+	"minVersion": "0.8",
 	"package": "dev.chatlink.mixin",
 	"plugin": "dev.chatlink.mixin.ChatLinkMixinPlugin",
 	"compatibilityLevel": "JAVA_21",

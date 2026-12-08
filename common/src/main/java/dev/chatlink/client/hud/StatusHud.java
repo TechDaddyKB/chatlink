@@ -17,6 +17,8 @@ public final class StatusHud {
 	private record Line(String text, int color) {
 	}
 
+	private static boolean announced;
+
 	public static void draw(GuiGraphicsExtractor g) {
 		ChatLinkRuntime rt = ChatLinkRuntime.get();
 		Minecraft mc = Minecraft.getInstance();
@@ -70,6 +72,10 @@ public final class StatusHud {
 		for (Line l : lines) {
 			g.text(font, l.text(), x, ly, l.color(), true);
 			ly += font.lineHeight + 1;
+		}
+		if (!announced) {
+			announced = true;
+			dev.chatlink.ChatLink.LOG.info("ChatLink status line drawn");
 		}
 	}
 }

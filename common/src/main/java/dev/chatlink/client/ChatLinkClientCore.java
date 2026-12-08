@@ -47,6 +47,27 @@ public final class ChatLinkClientCore {
 		StatusHud.draw(g);
 	}
 
+	/**
+	 * The status line as an instance of a loader's HUD layer interface (Fabric's HudElement,
+	 * NeoForge's GuiLayer, Forge's ForgeLayer). Their draw method takes (graphics, deltaTracker) up
+	 * to 26.3 and (graphics) from 26.4, so the instance is a small proxy that accepts either.
+	 */
+	@SuppressWarnings("unchecked")
+	public static <T> T hudLayer(Class<T> layerInterface) {
+		return (T) java.lang.reflect.Proxy.newProxyInstance(layerInterface.getClassLoader(), new Class<?>[]{layerInterface}, (proxy, method, args) -> {
+			if (method.getDeclaringClass() == Object.class) {
+				return switch (method.getName()) {
+					case "hashCode" -> System.identityHashCode(proxy);
+					case "equals" -> proxy == args[0];
+					default -> "ChatLink status line";
+				};
+			}
+			if (method.isDefault()) return java.lang.reflect.InvocationHandler.invokeDefault(proxy, method, args);
+			if (args != null && args.length > 0 && args[0] instanceof GuiGraphicsExtractor g) drawHud(g);
+			return null;
+		});
+	}
+
 	public static Screen configScreen(Screen parent) {
 		return new ConfigScreen(parent);
 	}

@@ -1,7 +1,6 @@
 package dev.chatlink.server.command;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import dev.chatlink.ChatLink;
 import dev.chatlink.ChatLinkRuntime;
@@ -36,16 +35,7 @@ public final class ChatLinkCommand {
 			.then(Commands.literal("status").executes(ChatLinkCommand::status))
 			.then(Commands.literal("effects").executes(ChatLinkCommand::effects))
 			.then(Commands.literal("config").executes(c -> ChatLinkRuntime.get().bridge().openSettings() ? 1 : 0))
-			.then(Commands.literal("test")
-				.then(Commands.argument("effect", StringArgumentType.word())
-					.suggests((c, b) -> {
-						String typed = b.getRemaining().toLowerCase(java.util.Locale.ROOT);
-						for (Effect e : EffectRegistry.all()) if (e.id().startsWith(typed)) b.suggest(e.id());
-						return b.buildFuture();
-					})
-					.executes(c -> test(c, ""))
-					.then(Commands.argument("args", StringArgumentType.greedyString())
-						.executes(c -> test(c, StringArgumentType.getString(c, "args"))))))
+			.then(Commands.literal("test").then(testArguments()))
 			.then(Commands.literal("queue").executes(ChatLinkCommand::queue)
 				.then(Commands.literal("fire").executes(ChatLinkCommand::queueFire))
 				.then(Commands.literal("clear").executes(ChatLinkCommand::queueClear)))
@@ -63,6 +53,20 @@ public final class ChatLinkCommand {
 				return 1;
 			}))
 			.then(Commands.literal("stats").executes(ChatLinkCommand::stats)));
+	}
+
+	private static com.mojang.brigadier.builder.RequiredArgumentBuilder<CommandSourceStack, String> testArguments() {
+		var effect = Commands.argument("effect", dev.chatlink.compat.Compat.textArgument(false));
+		if (dev.chatlink.compat.Compat.customSuggestionsAllowed()) {
+			effect.suggests((c, b) -> {
+				String typed = b.getRemaining().toLowerCase(java.util.Locale.ROOT);
+				for (Effect e : EffectRegistry.all()) if (e.id().startsWith(typed)) b.suggest(e.id());
+				return b.buildFuture();
+			});
+		}
+		return effect.executes(c -> test(c, ""))
+			.then(Commands.argument("args", dev.chatlink.compat.Compat.textArgument(true))
+				.executes(c -> test(c, c.getArgument("args", String.class))));
 	}
 
 	private static ChatLinkServer server(CommandContext<CommandSourceStack> c) {
@@ -110,7 +114,7 @@ public final class ChatLinkCommand {
 			c.getSource().sendFailure(Component.literal("ChatLink is not active in this world."));
 			return 0;
 		}
-		String effect = StringArgumentType.getString(c, "effect");
+		String effect = c.getArgument("effect", String.class);
 		ServerPlayer p = c.getSource().getPlayer();
 		String viewer = p == null ? "Streamer" : p.getScoreboardName();
 		Command cmd = TolerantParser.parse(effect + " viewer=" + viewer + " " + args);

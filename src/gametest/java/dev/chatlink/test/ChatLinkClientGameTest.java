@@ -242,6 +242,33 @@ public class ChatLinkClientGameTest implements FabricClientGameTest {
 		}
 		await(m1, is("event", "event", "world_closed"), 200, "world_closed event");
 		note("PASS world_closed on leave");
+
+		// 15. Regular survival: vanilla respawn, then a grace period before harmful effects.
+		int ms = mock.mark();
+		try (TestSingleplayerContext sp = ctx.worldBuilder()
+			.adjustSettings(s -> {
+				s.setGameMode(WorldCreationUiState.SelectedGameMode.SURVIVAL);
+				s.setName("ChatLink Survival");
+			}).create()) {
+			sp.getConnection().waitForChunksRender();
+			JsonObject full = await(ms, is("stats", "scope", "full", "in_world", "true"), 600, "full stats (survival)");
+			check(!full.get("hardcore").getAsBoolean(), "world is not hardcore");
+			c.graceReviveSeconds = 4; // shorter than the 8 s refund wait, so it runs instead of being refunded
+			ctx.waitTicks(60); // join grace over
+			int m = mock.mark();
+			sp.getServer().runCommand("kill @a");
+			await(m, is("event", "event", "death"), 200, "death event (survival)");
+			ctx.waitForScreen(DeathScreen.class);
+			ctx.waitTicks(40);
+			ctx.clickScreenButton("deathScreen.respawn");
+			ctx.waitTicks(20);
+			check(gameMode(sp) == GameType.SURVIVAL, "survival after normal respawn");
+			check(mock.since(m).stream().noneMatch(is("event", "event", "awaiting_revive")), "no awaiting_revive in survival");
+			mock.send("{\"cmd\":\"spawn\",\"tier\":\"low\",\"viewer\":\"x\",\"redemptionId\":\"s1\"}");
+			await(m, is("result", "redemptionId", "s1", "status", "accepted", "reason", "grace_respawn"), 200, "held by respawn grace");
+			await(m, is("result", "redemptionId", "s1", "status", "done"), 20 * 20, "runs after the grace period");
+			note("PASS survival: normal respawn, grace period, then effect");
+		}
 		note("ALL CHECKS PASSED");
 	}
 

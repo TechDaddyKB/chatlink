@@ -88,7 +88,7 @@ Every command gets answers with the ids it carried, so Cuebot can refund:
 
 Refusal reasons include `unknown_effect`, `disabled`, `tier_disabled`, `paused`, `no_world`,
 `mob_not_allowed`, `item_not_allowed`, `effect_not_allowed`, `nothing_held`, `parse`, and
-`timeout_<why>` (it waited the full time: `timeout_grace_join`, `timeout_low_health`,
+`timeout_<why>` (it waited the full time: `timeout_grace_join`, `timeout_grace_respawn`, `timeout_low_health`,
 `timeout_cooldown`, `timeout_mob_cap`, `timeout_player_dead`, `timeout_game_paused`, `timeout_in_menu`…).
 
 ### `stat`

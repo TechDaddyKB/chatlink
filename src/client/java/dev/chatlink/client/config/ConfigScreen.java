@@ -79,7 +79,7 @@ final class ConfigScreen {
 			.category(ConfigCategory.createBuilder().name(Component.literal("Safety rails"))
 				.option(bool("Safety rails on", "Hold channel-point effects while unsafe. Bits effects always skip the rails.", DEFAULTS.railsEnabled, () -> c.railsEnabled, v -> c.railsEnabled = v))
 				.option(integer("Grace after joining (s)", "No harmful effects right after you load in.", DEFAULTS.graceJoinSeconds, 0, 600, () -> c.graceJoinSeconds, v -> c.graceJoinSeconds = v))
-				.option(integer("Grace after revive (s)", "", DEFAULTS.graceReviveSeconds, 0, 600, () -> c.graceReviveSeconds, v -> c.graceReviveSeconds = v))
+				.option(integer("Grace after revive or respawn (s)", "Also used after a normal respawn in regular survival.", DEFAULTS.graceReviveSeconds, 0, 600, () -> c.graceReviveSeconds, v -> c.graceReviveSeconds = v))
 				.option(integer("Grace after dimension change (s)", "", DEFAULTS.graceDimensionSeconds, 0, 600, () -> c.graceDimensionSeconds, v -> c.graceDimensionSeconds = v))
 				.option(integer("Grace after sleeping (s)", "", DEFAULTS.graceSleepSeconds, 0, 600, () -> c.graceSleepSeconds, v -> c.graceSleepSeconds = v))
 				.option(integer("Low health (half-hearts)", "Dangerous effects and high/boss mobs wait while health is below this.", DEFAULTS.lowHealthThreshold, 0, 40, () -> c.lowHealthThreshold, v -> c.lowHealthThreshold = v))

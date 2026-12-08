@@ -65,7 +65,11 @@ public final class ReviveManager {
 
 	/** Fabric AFTER_RESPAWN for a death (not an End exit). */
 	public void afterRespawn(ServerPlayer p) {
-		if (!s.server.isHardcore()) return;
+		if (!s.server.isHardcore()) {
+			// Regular survival: vanilla respawn, but still keep chat off you for a moment.
+			s.rails.grace(cfg().graceReviveSeconds, "respawn");
+			return;
+		}
 		switch (cfg().reviveMode) {
 			case AUTO -> finishRevive(p, "auto", "auto");
 			case CHAT -> {

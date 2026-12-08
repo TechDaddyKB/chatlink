@@ -1,0 +1,11 @@
+{
+	"schemaVersion": 1,
+	"id": "chatlink-test",
+	"version": "1.0.0",
+	"name": "ChatLink end-to-end test",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-client-gametest": ["dev.chatlink.test.ChatLinkClientGameTest"]
+	},
+	"depends": { "chatlink": "*" }
+}

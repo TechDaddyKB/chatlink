@@ -60,3 +60,23 @@ java {
 	sourceCompatibility = JavaVersion.VERSION_25
 	targetCompatibility = JavaVersion.VERSION_25
 }
+
+// In-game end-to-end test: ./gradlew runClientGameTest (or under xvfb-run to keep the window hidden).
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = "chatlink-test"
+		enableGameTests = false
+		enableClientGameTests = true
+		eula = false
+	}
+}
+
+loom {
+	runs {
+		clientGameTest {
+			// Never reach a real Cuebot from the test; the test connects to its own mock.
+			vmArg "-Dchatlink.noAutoConnect=true"
+		}
+	}
+}

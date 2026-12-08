@@ -134,9 +134,10 @@ final class ChaosEffects {
 			int radius = Math.max(8, Math.min(256, c.cmd.getInt("radius", 32)));
 			BlockPos p = ChatMobs.teleportPos(c.level, c.player, radius, c.random);
 			if (p == null) return Outcome.fail("no_safe_spot");
+			int dist = (int) Math.sqrt(p.distSqr(c.player.blockPosition()));
 			c.player.teleportTo(p.getX() + 0.5, p.getY(), p.getZ() + 0.5);
 			c.player.resetFallDistance();
-			return Outcome.done("teleported you " + (int) Math.sqrt(p.distSqr(c.player.blockPosition()) + 0.0) + " blocks away");
+			return Outcome.done("teleported you " + dist + " blocks away");
 		});
 
 		EffectRegistry.simple("tnt", CHAOS, Tier.LETHAL, "Primed TNT at your feet (fuse=seconds, default 3)", c -> {

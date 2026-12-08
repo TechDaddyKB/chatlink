@@ -70,7 +70,8 @@ public final class ChatLinkRuntime implements Transport.Listener {
 	public static synchronized ChatLinkRuntime start(Path dir, String modVersion) {
 		if (instance == null) {
 			instance = new ChatLinkRuntime(dir, modVersion);
-			if (instance.config.connectionEnabled) instance.transport.start();
+			// The automated game test points the mod at its own mock before connecting.
+			if (instance.config.connectionEnabled && !Boolean.getBoolean("chatlink.noAutoConnect")) instance.transport.start();
 			// Keeps deadlines moving while the single-player game is paused (server ticks stop then).
 			instance.pump.scheduleAtFixedRate(instance::pumpWallClock, 1, 1, TimeUnit.SECONDS);
 			if (instance.queue.size() > 0) ChatLink.LOG.info("ChatLink: {} bits effects still queued from last time", instance.queue.size());

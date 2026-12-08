@@ -35,7 +35,7 @@ Run keys (this world):
 | Group | Keys |
 |---|---|
 | Headline | `world` `hardcore` `deaths` `day` `days_since_death` `longest_streak` `revives` `awaiting_revive` `paused` `queue_len` |
-| Kills | `hostile_kills` `passive_kills` `mob_kills` `player_kills` `bosses_killed` `top_kill_mob` `top_kill_count` `kills_<mob>` (e.g. `kills_zombie`, appears once killed) |
+| Kills | `hostile_kills` `passive_kills` `mob_kills` `player_kills` `bosses_killed` `top_kill_mob` `top_kill_count` `kills_<mob>` for every mob in the game, 0 included (e.g. `kills_zombie`, `kills_ender_dragon`) |
 | Combat | `damage_dealt` `damage_taken` `damage_blocked` (hearts) `closest_call` (lowest hearts survived) `deadliest_mob` `deadliest_mob_kills` `last_death_cause` `last_death_killer` `last_death_x/y/z` `last_death_dim` `totems_used` `health` `max_health` `food` |
 | Travel | `dist_total_m` `dist_total_km` `dist_walk_m` `dist_sprint_m` `dist_crouch_m` `dist_swim_m` `dist_walk_on_water_m` `dist_walk_under_water_m` `dist_climb_m` `dist_fall_m` `dist_fly_m` `dist_elytra_m` `dist_boat_m` `dist_horse_m` `dist_minecart_m` `dist_pig_m` `dist_strider_m` `dist_happy_ghast_m` `dist_nautilus_m` |
 | Exploring | `dimension` `biome` `x` `y` `z` (empty if "Send coordinates" is off) `biomes_found` `deepest_y` `highest_y` `time_overworld_min` `time_nether_min` `time_end_min` |

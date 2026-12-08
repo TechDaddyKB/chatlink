@@ -18,7 +18,7 @@ Needs the custom WebSocket server **ChatLink** on `127.0.0.1:9000`, path `/`, st
 
 - **Every stat** as `~mc_<key>~`, kept after restarts: `~mc_deaths~`, `~mc_days_since_death~`,
   `~mc_longest_streak~`, `~mc_best_streak_ever~`, `~mc_hostile_kills~`, `~mc_passive_kills~`,
-  `~mc_last_adv~`, `~mc_life_deaths~`, `~mc_kills_zombie~`… (full list in [../docs/PROTOCOL.md](../docs/PROTOCOL.md)).
+  `~mc_last_adv~`, `~mc_life_deaths~`, and `~mc_kills_<mob>~` for every mob (0 until killed)… (full list in [../docs/PROTOCOL.md](../docs/PROTOCOL.md)).
   Numbers and true/false are stored as real numbers/yes-no values, so overlay counters and
   greater-than checks work.
 - `~mc_connected~` `~mc_in_world~` `~mc_world~` `~mc_hardcore~` `~mc_mod_version~` `~mc_revive_mode~`

@@ -89,6 +89,12 @@ public class ChatLinkClientGameTest implements FabricClientGameTest {
 				check(full.has(k), "full snapshot has " + k);
 			}
 			check(full.get("hardcore").getAsBoolean(), "world is hardcore");
+			for (String k : List.of("kills_zombie", "kills_creeper", "kills_ender_dragon", "kills_villager", "kills_iron_golem", "kills_cow")) {
+				check(full.has(k) && full.get(k).getAsInt() == 0, "full snapshot has " + k + " = 0");
+			}
+			for (String k : List.of("kills_player", "kills_armor_stand", "kills_item", "kills_oak_boat")) check(!full.has(k), "no " + k);
+			long killKeys = full.keySet().stream().filter(k -> k.startsWith("kills_")).count();
+			note("PASS per-mob kill keys on join: " + killKeys + " mobs, all 0");
 			ctx.waitTicks(40);
 			long joins = mock.since(m1).stream().filter(is("stats", "scope", "full", "in_world", "true")).count();
 			long hellos = mock.since(m1).stream().filter(is("hello", "in_world", "true")).count();

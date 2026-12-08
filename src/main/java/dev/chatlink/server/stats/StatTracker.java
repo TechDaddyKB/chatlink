@@ -76,9 +76,9 @@ public final class StatTracker {
 				deadliestCount = kb;
 				deadliest = id.getPath();
 			}
-			if (k <= 0) continue;
-			perMob.put("kills_" + id.getPath(), k);
-			if (type == EntityTypes.PLAYER) continue;
+			// Every mob gets a key, 0 included, so a full snapshot always has the complete list.
+			if (isMob(server, type)) perMob.put("kills_" + id.getPath(), k);
+			if (k <= 0 || type == EntityTypes.PLAYER) continue;
 			if (type.getCategory() == MobCategory.MONSTER) hostile += k;
 			else passive += k;
 			if (BOSSES.contains(id.toString())) bosses += k;
@@ -206,6 +206,32 @@ public final class StatTracker {
 
 		m.putAll(perMob);
 		return m;
+	}
+
+	private static java.util.Set<EntityType<?>> mobTypes;
+
+	/**
+	 * Living mobs (not players, armor stands, boats, items...) enabled in this world. 26.3 has no
+	 * class information on EntityType, so each summonable type is created once (never added to the
+	 * world) and kept if it is a Mob. Cached for the session.
+	 */
+	private static boolean isMob(MinecraftServer server, EntityType<?> type) {
+		if (mobTypes == null) {
+			java.util.Set<EntityType<?>> found = new java.util.HashSet<>();
+			var level = server.overworld();
+			for (EntityType<?> t : BuiltInRegistries.ENTITY_TYPE) {
+				if (!t.canSummon() || !t.isEnabled(server.getWorldData().enabledFeatures())) continue;
+				try {
+					var e = t.create(level, net.minecraft.world.entity.EntitySpawnReason.LOAD);
+					if (e instanceof net.minecraft.world.entity.Mob) found.add(t);
+					if (e != null) e.discard();
+				} catch (Throwable ignored) {
+					// a type that cannot be built outside the world is not something you kill
+				}
+			}
+			mobTypes = found;
+		}
+		return mobTypes.contains(type);
 	}
 
 	/** [done, total] over advancements that have a display (recipes are excluded). */

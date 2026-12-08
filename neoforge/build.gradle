@@ -1,0 +1,31 @@
+plugins {
+	id 'chatlink-loader'
+	id 'net.neoforged.moddev' version '2.0.150'
+}
+
+neoForge {
+	version = neoforge_version
+	runs {
+		client {
+			client()
+			gameDirectory = project.file('runs/client')
+			// tools/smoke-test.sh: start straight in a world.
+			if (project.hasProperty('quickPlay')) programArguments.addAll('--quickPlaySingleplayer', project.property('quickPlay') as String)
+		}
+	}
+	mods {
+		"${mod_id}" {
+			sourceSet sourceSets.main
+		}
+	}
+}
+
+def loaderAttribute = Attribute.of('dev.chatlink.loader', String)
+['apiElements', 'runtimeElements', 'sourcesElements'].each { variant ->
+	configurations.named(variant) { attributes { attribute(loaderAttribute, 'neoforge') } }
+}
+sourceSets.configureEach {
+	[it.compileClasspathConfigurationName, it.runtimeClasspathConfigurationName].each { variant ->
+		configurations.matching { it.name == variant }.configureEach { attributes { attribute(loaderAttribute, 'neoforge') } }
+	}
+}

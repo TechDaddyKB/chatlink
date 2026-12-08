@@ -1,17 +1,32 @@
 pluginManagement {
 	repositories {
-		maven {
-			name = 'Fabric'
-			url = 'https://maven.fabricmc.net/'
-		}
-		mavenCentral()
 		gradlePluginPortal()
+		mavenCentral()
+		maven { name = 'Fabric'; url = 'https://maven.fabricmc.net/' }
+		maven { name = 'NeoForged'; url = 'https://maven.neoforged.net/releases' }
+		maven { name = 'MinecraftForge'; url = 'https://maven.minecraftforge.net/' }
 	}
 }
 
 plugins {
-	// Downloads a Java 25 JDK for the build when none is installed (Minecraft 26.3 needs Java 25).
+	// Downloads a Java 25 JDK for compiling when none is installed.
 	id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
 }
 
 rootProject.name = 'chatlink'
+
+// One Minecraft version per build: ./gradlew build -Pmc=26.2 (default in gradle.properties).
+def mc = providers.gradleProperty('mc').get()
+def versionFile = file("versions/${mc}.properties")
+if (!versionFile.exists()) throw new GradleException("No versions/${mc}.properties; known: " + file('versions').list().sort().join(', '))
+def versionProps = new Properties()
+versionFile.withInputStream { versionProps.load(it) }
+
+includeBuild('build-logic')
+include('common', 'fabric', 'neoforge')
+if (versionProps.getProperty('forge_version')) include('forge')
+
+gradle.beforeProject { p ->
+	p.ext.minecraft_version = mc
+	versionProps.each { k, v -> p.ext.set(k as String, v) }
+}

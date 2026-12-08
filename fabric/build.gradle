@@ -1,0 +1,63 @@
+plugins {
+	id 'chatlink-loader'
+	id 'net.fabricmc.fabric-loom' version '1.19.7'
+}
+
+repositories {
+	maven { name = 'Terraformers'; url = 'https://maven.terraformersmc.com/releases/' }
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+	// Optional at runtime: adds the settings button to Mod Menu's list.
+	compileOnly "com.terraformersmc:modmenu:${modmenu_version}"
+	localRuntime "com.terraformersmc:modmenu:${modmenu_version}"
+}
+
+loom {
+	runs {
+		client {
+			client()
+			runDir 'runs/client'
+			// tools/smoke-test.sh: start straight in a world.
+			if (project.hasProperty('quickPlay')) programArgs '--quickPlaySingleplayer', project.property('quickPlay') as String
+		}
+	}
+}
+
+// In-game end-to-end test: ./gradlew :fabric:runClientGameTest (xvfb-run keeps the window hidden).
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = "${mod_id}-test"
+		enableGameTests = false
+		enableClientGameTests = true
+		eula = false
+	}
+}
+
+loom {
+	runs {
+		clientGameTest {
+			// Never reach a real bot from the test; it connects to its own mock.
+			vmArg '-Dchatlink.noAutoConnect=true'
+			if (project.hasProperty('makeWorld')) vmArg '-Dchatlink.makeWorld=true'
+			if (project.hasProperty('liveCuebot')) {
+				vmArg '-Dchatlink.liveCuebot=true'
+				vmArg "-Dchatlink.liveSeconds=${project.findProperty('liveSeconds') ?: '180'}"
+			}
+		}
+	}
+}
+
+def loaderAttribute = Attribute.of('dev.chatlink.loader', String)
+['apiElements', 'runtimeElements', 'sourcesElements', 'includeInternal'].each { variant ->
+	configurations.matching { it.name == variant }.configureEach { attributes { attribute(loaderAttribute, 'fabric') } }
+}
+sourceSets.configureEach {
+	[it.compileClasspathConfigurationName, it.runtimeClasspathConfigurationName].each { variant ->
+		configurations.matching { it.name == variant }.configureEach { attributes { attribute(loaderAttribute, 'fabric') } }
+	}
+}

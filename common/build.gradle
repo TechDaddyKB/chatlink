@@ -1,0 +1,48 @@
+// Code shared by every loader, compiled against plain Minecraft (NeoForm) with no loader API.
+plugins {
+	id 'chatlink-common'
+	id 'net.neoforged.moddev' version '2.0.150'
+}
+
+neoForge {
+	neoFormVersion = neo_form_version
+}
+
+dependencies {
+	compileOnly 'net.fabricmc:sponge-mixin:0.17.5+mixin.0.8.7'
+	testImplementation platform('org.junit:junit-bom:5.13.4')
+	testImplementation 'org.junit.jupiter:junit-jupiter'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+	// Minecraft's libraries are compile-only here; the tests need these two at run time.
+	testImplementation 'com.google.code.gson:gson:2.14.0'
+	testImplementation 'org.slf4j:slf4j-api:2.0.17'
+}
+
+repositories {
+	mavenCentral()
+	maven { name = 'Fabric'; url = 'https://maven.fabricmc.net/' }
+}
+
+test {
+	useJUnitPlatform()
+}
+
+configurations {
+	commonJava { canBeResolved = false; canBeConsumed = true }
+	commonResources { canBeResolved = false; canBeConsumed = true }
+}
+
+artifacts {
+	commonJava sourceSets.main.java.sourceDirectories.singleFile
+	commonResources sourceSets.main.resources.sourceDirectories.singleFile
+}
+
+def loaderAttribute = Attribute.of('dev.chatlink.loader', String)
+['apiElements', 'runtimeElements', 'sourcesElements'].each { variant ->
+	configurations.named(variant) { attributes { attribute(loaderAttribute, 'common') } }
+}
+sourceSets.configureEach {
+	[it.compileClasspathConfigurationName, it.runtimeClasspathConfigurationName].each { variant ->
+		configurations.named(variant) { attributes { attribute(loaderAttribute, 'common') } }
+	}
+}

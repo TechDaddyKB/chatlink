@@ -1,0 +1,57 @@
+// Settings shared by every subproject: Java 25, jar names, and the values put into mod metadata files.
+plugins {
+	id 'java-library'
+}
+
+def loader = project.name
+def isBeta = (loader == 'neoforge' && "${neoforge_version}".contains('beta')) ||
+	(loader == 'forge' && project.findProperty('forge_beta') == 'true')
+
+group = mod_group
+version = "${mod_version}${isBeta ? '-beta' : ''}"
+base {
+	archivesName = "${mod_id}-${loader}-${minecraft_version}"
+}
+
+java {
+	toolchain.languageVersion = JavaLanguageVersion.of(java_version as int)
+	withSourcesJar()
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.encoding = 'UTF-8'
+	options.release = java_version as int
+}
+
+tasks.withType(Jar).configureEach {
+	from(rootProject.file('LICENSE')) {
+		rename { "${it}_${mod_id}" }
+	}
+	manifest.attributes([
+		'Implementation-Title'  : mod_name,
+		'Implementation-Version': project.version,
+		'Built-On-Minecraft'    : minecraft_version,
+		'Built-For-Loader'      : loader,
+	])
+}
+
+processResources {
+	def props = [
+		mod_id             : mod_id,
+		mod_name           : mod_name,
+		version            : project.version,
+		description        : mod_description,
+		author             : mod_author,
+		license            : mod_license,
+		minecraft_version  : minecraft_version,
+		neoforge_version   : project.findProperty('neoforge_version') ?: '',
+		forge_version      : project.findProperty('forge_version') ?: '',
+		forge_major        : ((project.findProperty('forge_version') ?: '0') as String).tokenize('.')[0],
+		java_version       : java_version,
+		pack_format        : project.findProperty('pack_format') ?: '0',
+	]
+	inputs.properties(props)
+	filesMatching(['fabric.mod.json', 'META-INF/neoforge.mods.toml', 'META-INF/mods.toml', 'pack.mcmeta']) {
+		expand(props)
+	}
+}

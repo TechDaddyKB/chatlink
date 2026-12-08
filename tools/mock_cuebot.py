@@ -9,21 +9,24 @@ Standard library only.
   python3 tools/mock_cuebot.py --script cmds.txt    # send each line after the mod connects
   python3 tools/mock_cuebot.py --log out.jsonl      # also append every inbound message to a file
 
-Script lines: a command to send, "sleep <seconds>", "wait <type>[:<field>=<value>]" (wait for
-an inbound message, e.g. "wait stats:scope=full"), "expect <type>[:<field>=<value>]" (fail
-unless such a message arrived since the last expect), "quit", or "# comment".
+Script lines: a command to send, "sleep <seconds>", "wait <spec>" (wait for an inbound message),
+"expect <spec>" (fail unless such a message arrived since the last expect), "quit", or "# comment".
+A spec is type[:field=value,field=value...], e.g. "wait result:redemptionId=s1,status=done";
+"has kills_zombie" checks a field exists. The type may also be an event name ("wait death").
 """
 import argparse
 import asyncio
 import base64
 import hashlib
 import json
+import os
 import struct
 import sys
 import time
 
 GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 clients = set()
+WAIT_TIMEOUT = 120
 inbox = []  # parsed inbound messages, for wait/expect
 inbox_event = None
 expect_from = 0
@@ -134,12 +137,20 @@ def send(text: str):
 
 
 def matches(msg, spec):
-    kind, _, cond = spec.partition(":")
+    """type[:field=value[,field=value...]] — the type may also be an event name."""
+    kind, _, conds = spec.partition(":")
     if msg.get("type") != kind and msg.get("event") != kind:
         return False
-    if cond:
+    for cond in filter(None, conds.split(",")):
         field, _, value = cond.partition("=")
-        return str(msg.get(field)).lower() == value.lower()
+        if field.endswith("!"):  # field!=value
+            if str(msg.get(field[:-1])).lower() == value.lower():
+                return False
+        elif field.startswith("has "):
+            if field[4:] not in msg:
+                return False
+        elif str(msg.get(field)).lower() != value.lower():
+            return False
     return True
 
 
@@ -171,7 +182,7 @@ async def run_script(path):
         if line.startswith("sleep "):
             await asyncio.sleep(float(line.split()[1]))
         elif line.startswith("wait "):
-            m = await wait_for(line.split(None, 1)[1])
+            m = await wait_for(line.split(None, 1)[1], WAIT_TIMEOUT)
             print(f"{stamp()} ** {'got' if m else 'TIMEOUT waiting for'} {line.split(None, 1)[1]}", flush=True)
             if not m:
                 failures += 1
@@ -208,7 +219,10 @@ async def main():
     ap.add_argument("--port", type=int, default=9000)
     ap.add_argument("--script")
     ap.add_argument("--log")
+    ap.add_argument("--timeout", type=float, default=120, help="seconds each 'wait' may take")
     args = ap.parse_args()
+    global WAIT_TIMEOUT
+    WAIT_TIMEOUT = args.timeout
     if args.log:
         log_file = open(args.log, "a", encoding="utf-8")
     server = await asyncio.start_server(handle, args.host, args.port)
@@ -217,7 +231,8 @@ async def main():
     async with server:
         if args.script:
             failures = await run_script(args.script)
-            sys.exit(1 if failures else 0)
+            sys.stdout.flush()
+            os._exit(1 if failures else 0)  # an open game connection would keep asyncio alive
         await stdin_loop()
 
 

@@ -44,3 +44,8 @@ replay_*.log
 __pycache__/
 .kotlin/
 remappedSrc/
+
+# dev run folders
+runs/
+build/
+dist/

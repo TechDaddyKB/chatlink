@@ -1,0 +1,31 @@
+{
+	"schemaVersion": 1,
+	"id": "${mod_id}",
+	"version": "${version}",
+	"name": "${mod_name}",
+	"description": "${description}",
+	"authors": ["${author}"],
+	"license": "${license}",
+	"icon": "assets/chatlink/icon.png",
+	"contact": {
+		"homepage": "https://github.com/TechDaddyKB/chatlink",
+		"sources": "https://github.com/TechDaddyKB/chatlink",
+		"issues": "https://github.com/TechDaddyKB/chatlink/issues"
+	},
+	"environment": "*",
+	"entrypoints": {
+		"main": ["dev.chatlink.fabric.ChatLinkFabric"],
+		"client": ["dev.chatlink.fabric.ChatLinkFabricClient"],
+		"modmenu": ["dev.chatlink.fabric.ModMenuIntegration"]
+	},
+	"mixins": ["chatlink.mixins.json"],
+	"depends": {
+		"fabricloader": ">=0.18.4",
+		"minecraft": "${minecraft_version}",
+		"java": ">=${java_version}",
+		"fabric-api": "*"
+	},
+	"suggests": {
+		"modmenu": "*"
+	}
+}

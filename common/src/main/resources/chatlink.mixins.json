@@ -1,0 +1,9 @@
+{
+	"required": true,
+	"package": "dev.chatlink.mixin",
+	"plugin": "dev.chatlink.mixin.ChatLinkMixinPlugin",
+	"compatibilityLevel": "JAVA_21",
+	"mixins": ["PlayerAdvancementsMixin", "ServerGamePacketListenerImplMixin"],
+	"injectors": { "defaultRequire": 1 },
+	"overwrites": { "requireAnnotations": true }
+}

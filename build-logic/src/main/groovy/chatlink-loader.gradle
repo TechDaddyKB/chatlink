@@ -1,0 +1,46 @@
+// A loader subproject compiles common's sources and resources into its own jar.
+plugins {
+	id 'chatlink-common'
+}
+
+configurations {
+	commonJava { canBeResolved = true; canBeConsumed = false }
+	commonResources { canBeResolved = true; canBeConsumed = false }
+}
+
+dependencies {
+	compileOnly(project(':common')) {
+		attributes { attribute(Attribute.of('dev.chatlink.loader', String), 'common') }
+	}
+	commonJava(project(path: ':common', configuration: 'commonJava'))
+	commonResources(project(path: ':common', configuration: 'commonResources'))
+}
+
+tasks.named('compileJava', JavaCompile) {
+	dependsOn(configurations.commonJava)
+	source(configurations.commonJava)
+}
+
+processResources {
+	dependsOn(configurations.commonResources)
+	from(configurations.commonResources)
+}
+
+tasks.named('sourcesJar', Jar) {
+	dependsOn(configurations.commonJava, configurations.commonResources)
+	from(configurations.commonJava)
+	from(configurations.commonResources)
+}
+
+// tools/smoke-test.sh passes -PgameDisplay so the game opens on the hidden test display. Gradle's
+// background daemon may still carry the desktop's display settings, so set them on the launch itself.
+if (project.hasProperty('gameDisplay')) {
+	def display = project.property('gameDisplay') as String
+	tasks.withType(JavaExec).configureEach { t ->
+		t.doFirst {
+			t.environment.remove('WAYLAND_DISPLAY')
+			t.environment('DISPLAY', display)
+			t.environment('XDG_SESSION_TYPE', 'x11')
+		}
+	}
+}

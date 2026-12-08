@@ -1,89 +1,15 @@
-plugins {
-	id 'net.fabricmc.fabric-loom' version "${loom_version}"
-}
+// Builds ChatLink for one Minecraft version (-Pmc=...) and every loader that has a build for it.
+// tools/build-all.sh loops over versions/ and collects every jar in dist/.
 
-base {
-	archivesName = 'chatlink'
-}
-
-repositories {
-	maven { name = 'Terraformers'; url = 'https://maven.terraformersmc.com/releases/' }
-	maven { name = 'Xander'; url = 'https://maven.isxander.dev/releases/' }
-}
-
-loom {
-	splitEnvironmentSourceSets()
-
-	mods {
-		"chatlink" {
-			sourceSet sourceSets.main
-			sourceSet sourceSets.client
+tasks.register('collectJars', Copy) {
+	group = 'build'
+	description = 'Copies every loader jar of this Minecraft version into dist/.'
+	subprojects.findAll { it.name != 'common' }.each { p ->
+		dependsOn("${p.path}:build")
+		from(p.layout.buildDirectory.dir('libs')) {
+			include "${mod_id}-*.jar"
+			exclude '*-sources.jar', '*-javadoc.jar', '*-dev.jar'
 		}
 	}
-}
-
-dependencies {
-	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
-
-	// Optional at runtime: the settings screen is offered only when both are installed.
-	clientCompileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
-	clientCompileOnly "dev.isxander:yet-another-config-lib:${project.yacl_version}"
-	clientRuntimeOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
-	clientRuntimeOnly "dev.isxander:yet-another-config-lib:${project.yacl_version}"
-
-	testImplementation platform('org.junit:junit-bom:5.13.4')
-	testImplementation 'org.junit.jupiter:junit-jupiter'
-	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-}
-
-test {
-	useJUnitPlatform()
-}
-
-processResources {
-	def version = project.version
-	inputs.property "version", version
-
-	filesMatching("fabric.mod.json") {
-		expand "version": version
-	}
-}
-
-tasks.withType(JavaCompile).configureEach {
-	it.options.release = 25
-	it.options.encoding = 'UTF-8'
-}
-
-java {
-	toolchain {
-		languageVersion = JavaLanguageVersion.of(25)
-	}
-}
-
-// In-game end-to-end test: ./gradlew runClientGameTest (or under xvfb-run to keep the window hidden).
-fabricApi {
-	configureTests {
-		createSourceSet = true
-		modId = "chatlink-test"
-		enableGameTests = false
-		enableClientGameTests = true
-		eula = false
-	}
-}
-
-loom {
-	runs {
-		clientGameTest {
-			// Never reach a real Cuebot from the test; the test connects to its own mock.
-			vmArg "-Dchatlink.noAutoConnect=true"
-		}
-	}
-}
-
-// Live mode for the game test: ./gradlew runClientGameTest -PliveCuebot (connects to the real Cuebot on port 9000).
-if (project.hasProperty('liveCuebot')) {
-	loom.runs.clientGameTest.vmArg "-Dchatlink.liveCuebot=true"
-	loom.runs.clientGameTest.vmArg "-Dchatlink.liveSeconds=${project.findProperty('liveSeconds') ?: '180'}"
+	into(layout.projectDirectory.dir('dist'))
 }

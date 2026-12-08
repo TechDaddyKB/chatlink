@@ -1,0 +1,16 @@
+# Checks run by tools/smoke-test.sh against a real client of any loader.
+wait hello
+wait stats:reason=join,in_world=true,has kills_zombie,has deaths
+{"cmd":"heal","viewer":"smoke","redemptionId":"s1"}
+wait result:redemptionId=s1,status=done
+{"cmd":"spawn","tier":"low","count":2,"viewer":"smoke","redemptionId":"s2"}
+wait result:redemptionId=s2,status=done
+give tier=useful viewer=smokebits source=bits
+wait result:viewer=smokebits,status=done
+{"cmd":"get","key":"deaths","reqId":"q1"}
+wait stat:reqId=q1,found=true
+{"cmd":"title","viewer":"smoke","refundable":true,"msg":"smoke "test" ok"}
+wait result:effect=title,status=done
+{"cmd":"spawn","tier":"boss","viewer":"smoke","redemptionId":"s3"}
+wait result:redemptionId=s3,status=refused,reason=tier_disabled
+quit

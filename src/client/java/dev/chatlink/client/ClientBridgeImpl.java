@@ -29,7 +29,7 @@ final class ClientBridgeImpl implements ClientBridge {
 		var cfg = ChatLinkRuntime.get().config;
 		Minecraft mc = Minecraft.getInstance();
 		mc.execute(() -> {
-			if (cfg.feedbackToast) SystemToast.addOrUpdate(mc.gui.toastManager(), TOAST, Component.literal(title), Component.literal(body));
+			if (cfg.feedbackToast) SystemToast.addOrUpdate(ClientCompat.toasts(mc), TOAST, Component.literal(title), Component.literal(body));
 			if (cfg.feedbackSound) mc.getSoundManager().play(SimpleSoundInstance.forUI(harmful ? SoundEvents.NOTE_BLOCK_BASS : SoundEvents.NOTE_BLOCK_PLING, harmful ? 0.7f : 1.4f));
 		});
 	}
@@ -48,7 +48,7 @@ final class ClientBridgeImpl implements ClientBridge {
 		mc.execute(() -> {
 			if (mc.player != null && mc.player.isDeadOrDying()) {
 				mc.player.respawn();
-				mc.gui.setScreen(null);
+				ClientCompat.setScreen(mc, null);
 			}
 		});
 	}
@@ -56,7 +56,7 @@ final class ClientBridgeImpl implements ClientBridge {
 	@Override
 	public boolean inMenu() {
 		Minecraft mc = Minecraft.getInstance();
-		return mc.level != null && mc.gui.screen() != null;
+		return mc.level != null && ClientCompat.screen(mc) != null;
 	}
 
 	@Override
@@ -68,7 +68,7 @@ final class ClientBridgeImpl implements ClientBridge {
 
 	void tick(Minecraft mc) {
 		long now = System.currentTimeMillis();
-		if (mc.level != null && mc.gui.screen() != null) menuMillis.addAndGet(now - lastTick);
+		if (mc.level != null && ClientCompat.screen(mc) != null) menuMillis.addAndGet(now - lastTick);
 		lastTick = now;
 
 		if (tricks.isEmpty()) return;

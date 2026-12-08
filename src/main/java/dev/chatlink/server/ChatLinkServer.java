@@ -321,10 +321,10 @@ public final class ChatLinkServer {
 		if (!isTracked(p)) return;
 		var display = holder.value().display();
 		if (display.isEmpty()) return;
-		run.lastAdv = display.get().title().getString();
+		run.lastAdv = dev.chatlink.compat.Compat.advancementTitle(display.get()).getString();
 		dirty = true;
 		send(Msg.of("event").put("event", "advancement").put("name", run.lastAdv)
-			.put("id", holder.id().toString()).put("kind", display.get().type().name().toLowerCase(java.util.Locale.ROOT)));
+			.put("id", holder.id().toString()).put("kind", dev.chatlink.compat.Compat.advancementKind(display.get())));
 		flushSoon();
 	}
 

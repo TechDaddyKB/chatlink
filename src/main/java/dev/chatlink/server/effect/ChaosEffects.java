@@ -14,7 +14,6 @@ import net.minecraft.world.clock.WorldClocks;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.phys.Vec3;
@@ -89,7 +88,7 @@ final class ChaosEffects {
 			c -> dev.chatlink.core.protocol.Command.isTrue(c.cmd.get("direct")) ? Tier.LETHAL : Tier.DANGEROUS,
 			c -> {
 				boolean direct = dev.chatlink.core.protocol.Command.isTrue(c.cmd.get("direct"));
-				LightningBolt bolt = EntityTypes.LIGHTNING_BOLT.create(c.level, EntitySpawnReason.EVENT);
+				LightningBolt bolt = dev.chatlink.compat.Compat.<LightningBolt>entity("lightning_bolt").create(c.level, EntitySpawnReason.EVENT);
 				if (bolt == null) return Outcome.fail("spawn_failed");
 				Vec3 at = c.player.position();
 				if (!direct) {
@@ -141,7 +140,7 @@ final class ChaosEffects {
 		});
 
 		EffectRegistry.simple("tnt", CHAOS, Tier.LETHAL, "Primed TNT at your feet (fuse=seconds, default 3)", c -> {
-			PrimedTnt tnt = EntityTypes.TNT.create(c.level, EntitySpawnReason.EVENT);
+			PrimedTnt tnt = dev.chatlink.compat.Compat.<net.minecraft.world.entity.item.PrimedTnt>entity("tnt").create(c.level, EntitySpawnReason.EVENT);
 			if (tnt == null) return Outcome.fail("spawn_failed");
 			tnt.snapTo(c.player.position());
 			tnt.setFuse(Math.max(20, Math.min(200, c.cmd.getInt("fuse", 3) * 20)));

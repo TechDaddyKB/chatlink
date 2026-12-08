@@ -16,7 +16,6 @@ import dev.chatlink.server.effect.EffectRegistry;
 import dev.chatlink.server.effect.Outcome;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -38,7 +37,11 @@ public final class ChatLinkCommand {
 			.then(Commands.literal("effects").executes(ChatLinkCommand::effects))
 			.then(Commands.literal("test")
 				.then(Commands.argument("effect", StringArgumentType.word())
-					.suggests((c, b) -> SharedSuggestionProvider.suggest(EffectRegistry.all().stream().map(Effect::id), b))
+					.suggests((c, b) -> {
+						String typed = b.getRemaining().toLowerCase(java.util.Locale.ROOT);
+						for (Effect e : EffectRegistry.all()) if (e.id().startsWith(typed)) b.suggest(e.id());
+						return b.buildFuture();
+					})
 					.executes(c -> test(c, ""))
 					.then(Commands.argument("args", StringArgumentType.greedyString())
 						.executes(c -> test(c, StringArgumentType.getString(c, "args"))))))

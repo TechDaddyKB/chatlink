@@ -11,7 +11,6 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
@@ -123,11 +122,11 @@ public final class ChatMobs {
 			if (!ceiling) {
 				int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
 				BlockPos p = new BlockPos(x, y, z);
-				if (standable(level, p, EntityTypes.PLAYER)) return p;
+				if (standable(level, p, dev.chatlink.compat.Compat.<net.minecraft.world.entity.Entity>entity("player"))) return p;
 			} else {
 				for (int y = Math.min(base.getY() + 24, level.getMaxY() - 8); y > Math.max(level.getMinY() + 4, base.getY() - 32); y--) {
 					BlockPos p = new BlockPos(x, y, z);
-					if (standable(level, p, EntityTypes.PLAYER)) return p;
+					if (standable(level, p, dev.chatlink.compat.Compat.<net.minecraft.world.entity.Entity>entity("player"))) return p;
 				}
 			}
 		}

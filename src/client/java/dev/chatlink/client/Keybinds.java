@@ -20,9 +20,9 @@ final class Keybinds {
 	}
 
 	static void register() {
-		panic = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.chatlink.panic", InputConstants.Type.KEYBOARD, InputConstants.KEY_F8, CATEGORY));
-		clearMobs = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.chatlink.clear_mobs", InputConstants.Type.KEYBOARD, InputConstants.KEY_F9, CATEGORY));
-		revive = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.chatlink.revive", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), CATEGORY));
+		panic = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.chatlink.panic", InputConstants.KEY_F8, CATEGORY));
+		clearMobs = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.chatlink.clear_mobs", InputConstants.KEY_F9, CATEGORY));
+		revive = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.chatlink.revive", InputConstants.UNKNOWN.getValue(), CATEGORY));
 	}
 
 	static void tick(Minecraft mc) {

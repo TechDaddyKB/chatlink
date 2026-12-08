@@ -9,7 +9,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.ServerStatsCounter;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -78,7 +77,7 @@ public final class StatTracker {
 			}
 			// Every mob gets a key, 0 included, so a full snapshot always has the complete list.
 			if (isMob(server, type)) perMob.put("kills_" + id.getPath(), k);
-			if (k <= 0 || type == EntityTypes.PLAYER) continue;
+			if (k <= 0 || dev.chatlink.compat.Compat.is(type, "player")) continue;
 			if (type.getCategory() == MobCategory.MONSTER) hostile += k;
 			else passive += k;
 			if (BOSSES.contains(id.toString())) bosses += k;

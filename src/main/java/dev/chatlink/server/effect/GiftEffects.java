@@ -8,7 +8,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.item.ItemStack;
@@ -102,9 +101,9 @@ final class GiftEffects {
 			c -> {
 				String mob = c.cmd.get("mob", "wolf").toLowerCase(Locale.ROOT).replace("minecraft:", "");
 				EntityType<?> type = switch (mob) {
-					case "cat" -> EntityTypes.CAT;
-					case "parrot" -> EntityTypes.PARROT;
-					case "wolf", "dog" -> EntityTypes.WOLF;
+					case "cat" -> dev.chatlink.compat.Compat.<net.minecraft.world.entity.Entity>entity("cat");
+					case "parrot" -> dev.chatlink.compat.Compat.<net.minecraft.world.entity.Entity>entity("parrot");
+					case "wolf", "dog" -> dev.chatlink.compat.Compat.<net.minecraft.world.entity.Entity>entity("wolf");
 					default -> null;
 				};
 				if (type == null) return "unknown_pet";
@@ -122,7 +121,7 @@ final class GiftEffects {
 			}));
 
 		EffectRegistry.simple("golem", GIFT, Tier.HELPFUL, "An iron golem bodyguard named after the viewer", c -> {
-			var spawned = ChatMobs.spawn(c, EntityTypes.IRON_GOLEM, 1, ChatMobs.TAG_GIFT, false);
+			var spawned = ChatMobs.spawn(c, dev.chatlink.compat.Compat.<net.minecraft.world.entity.animal.golem.IronGolem>entity("iron_golem"), 1, ChatMobs.TAG_GIFT, false);
 			if (spawned.isEmpty()) return Outcome.fail("spawn_failed");
 			IronGolem g = spawned.getFirst();
 			g.setPlayerCreated(true);

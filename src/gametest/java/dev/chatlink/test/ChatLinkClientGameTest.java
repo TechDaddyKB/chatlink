@@ -83,7 +83,7 @@ public class ChatLinkClientGameTest implements FabricClientGameTest {
 				s.setGameMode(WorldCreationUiState.SelectedGameMode.HARDCORE);
 				s.setName("ChatLink Test");
 			}).create()) {
-			sp.getConnection().waitForChunksRender();
+			waitForChunks(sp);
 			JsonObject full = await(m1, is("stats", "scope", "full", "in_world", "true"), 600, "full stats on join");
 			for (String k : List.of("deaths", "days_since_death", "longest_streak", "hostile_kills", "passive_kills", "best_streak_ever", "life_deaths", "adv_count", "last_adv", "chat_effects")) {
 				check(full.has(k), "full snapshot has " + k);
@@ -236,7 +236,7 @@ public class ChatLinkClientGameTest implements FabricClientGameTest {
 			await(m, is("event", "event", "revive", "mode", "chat"), 200, "revive from the death screen");
 			ctx.waitTicks(20);
 			check(gameMode(sp) == GameType.SURVIVAL, "survival after revive from the death screen");
-			check(ctx.computeOnClient(mc -> !(mc.gui.screen() instanceof DeathScreen)), "death screen closed");
+			check(ctx.computeOnClient(mc -> !(dev.chatlink.client.ClientCompat.screen(mc) instanceof DeathScreen)), "death screen closed");
 			note("PASS chat revive straight from the death screen");
 
 			// 13. IN_PLACE: death cancelled, counted.
@@ -277,7 +277,7 @@ public class ChatLinkClientGameTest implements FabricClientGameTest {
 				s.setGameMode(WorldCreationUiState.SelectedGameMode.SURVIVAL);
 				s.setName("ChatLink Survival");
 			}).create()) {
-			sp.getConnection().waitForChunksRender();
+			waitForChunks(sp);
 			JsonObject full = await(ms, is("stats", "scope", "full", "in_world", "true"), 600, "full stats (survival)");
 			check(!full.get("hardcore").getAsBoolean(), "world is not hardcore");
 			c.graceReviveSeconds = 4; // shorter than the 8 s refund wait, so it runs instead of being refunded
@@ -320,7 +320,7 @@ public class ChatLinkClientGameTest implements FabricClientGameTest {
 				s.setGameMode(WorldCreationUiState.SelectedGameMode.HARDCORE);
 				s.setName("ChatLink Live Test");
 			}).create()) {
-			sp.getConnection().waitForChunksRender();
+			waitForChunks(sp);
 			// Things for the inventory tests to work with.
 			sp.getServer().runCommand("give @a minecraft:iron_sword");
 			sp.getServer().runCommand("give @a minecraft:bread 4");
@@ -341,6 +341,23 @@ public class ChatLinkClientGameTest implements FabricClientGameTest {
 			ctx.takeScreenshot("chatlink-live-end");
 			note("LIVE done; connection: " + rt.transport.state());
 		}
+	}
+
+	/** getConnection() in newer Fabric API test contexts, getClientLevel() in the 26.1 one. */
+	private static void waitForChunks(TestSingleplayerContext sp) {
+		for (String getter : new String[]{"getConnection", "getClientLevel"}) {
+			try {
+				Object target = TestSingleplayerContext.class.getMethod(getter).invoke(sp);
+				java.lang.reflect.Method wait = target.getClass().getMethod("waitForChunksRender");
+				wait.setAccessible(true);
+				wait.invoke(target);
+				return;
+			} catch (NoSuchMethodException ignored) {
+			} catch (ReflectiveOperationException e) {
+				throw new AssertionError(e);
+			}
+		}
+		throw new AssertionError("no chunk wait method on " + sp.getClass());
 	}
 
 	private static int findSword(ServerPlayer p) {

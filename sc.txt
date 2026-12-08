@@ -1,0 +1,51 @@
+ 
+ 
+ 
+ 
+ 
+ Stonecutter 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ (function(){try{var n=localStorage.getItem("sc-code-group-tabs");if(!n)return;var l=JSON.parse(n),o="";for(var e in l)if(/^\w[\w.-]*$/.test(e)){var r=l[e];if(!(!Number.isInteger(r)||r .blocks > div:nth-child("+a+")) > .blocks > div.active{display:none !important}"+t+" > .blocks > div:nth-child("+a+"){display:block !important}"+t+":has(> .tabs > label:nth-of-type("+a+")) > .tabs > input:checked + label{color:var(--vp-code-tab-text-color) !important}"+t+":has(> .tabs > label:nth-of-type("+a+")) > .tabs > input:checked + label::after{background-color:transparent !important}"+t+" > .tabs > label:nth-of-type("+a+"){color:var(--vp-code-tab-active-text-color) !important}"+t+" > .tabs > label:nth-of-type("+a+")::after{background-color:var(--vp-code-tab-active-bar-color) !important}"}}if(!o)return;var c=document.createElement("style");c.id="sc-code-group-bootstrap",c.textContent=o,document.head.appendChild(c)}catch{}})(); 
+ (function(){var e="0.10";try{var n=localStorage.getItem("sc-version");["0.11","0.10","0.9","0.8"].indexOf(n)>=0&&(e=n)}catch{}document.documentElement.setAttribute("data-sc-version",e);var t=document.createElement("style");t.id="sc-version-style",t.textContent='.sc-version:not([data-sc-versions~="'+e+'"]){display:none}',document.head.appendChild(t)})(); 
+ (()=>{const e=localStorage.getItem("vitepress-theme-appearance")||"dark",a=window.matchMedia("(prefers-color-scheme: dark)").matches;(!e||e==="auto"?a:e==="dark")&&document.documentElement.classList.add("dark")})(); 
+ document.documentElement.classList.toggle("mac",/Mac|iPhone|iPod|iPad/i.test(navigator.platform)); 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ {"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"Stonecutter","description":"Modern Gradle plugin for multi-version management and code preprocessing","url":"https://stonecutter.kikugie.dev/","codeRepository":"https://codeberg.org/stonecutter/stonecutter","license":"https://www.gnu.org/licenses/lgpl-3.0.html","programmingLanguage":"Kotlin","runtimePlatform":"Gradle","author":{"@type":"Person","name":"KikuGie","url":"https://codeberg.org/KikuGie"}} 
+ 
+ 
+ Skip to content Stonecutter Search K 
+ Main Navigation
+ Home Wiki Blog Tools 📔 Code Documentation ⚙️ Template Generator 📊 Project Statistics 🏷️ Projects using Stonecutter 💬 Feedback Survey 🔌 IntelliJ Plugin 0.10.1 🧪 0.11-alpha.1 📝 📦 0.10.1 📝 📦 0.9.8 📝 📦 0.8.4 📝 🔌 IntelliJ Plugin (0.24.1) 🏹 Fletching Table (0.2.0-beta.3) Appearance Stonecutter Multi-version, multi-loader, multi-anything Gradle plugin for Minecraft mods and any other projects. Used by 2,517 projects . 🧭 Getting Started Learn how to set up and use Stonecutter in existing projects. The guides walk through build script setup and basic Stonecutter concepts. Go here if you are new! Stonecutter Guides 📦 Mod Templates Want to skip everything? Check out official mod templates, which stay up to date with Stonecutter updates and Minecraft releases. Template Repositories 📚 Learn to use Stonecutter Explore the ways you can configure Stonecutter to your needs - from custom conditions and quick replacements to techniques that can simplify development process. Documentation IntelliJ IDEA plugin Get the IntelliJ IDEA plugin to enable Stonecutter syntax highlighting, variable completion, documentation popups, problem inspections, and much more. Plugin Page 🧪 Stonecutter development updates Check out new features coming in the next Stonecutter release. What is it? ​ Stonecutter is a Gradle plugin that allows working on a project that targets multiple incompatible release versions of a dependency. 
+It&#39;s mostly used for Minecraft mods, but in itself the plugin is platform-independent. This project is inspired by Preprocessor , JCP and The original Stonecutter ,
+expanding on their features and providing new ones. 
+If you want to learn more about the Stonecutter principles, features and use cases, see the Wiki . Key points driving Stonecutter development Approachable It is important to keep the entry bar low for new users without requiring extensive reading before using the plugin. Flexible Experienced developers should have access to advanced functionality without other features getting in the way. Documented Understanding how it works is more effective than what it does ; therefore, it&#39;s important to provide
+extensive documentation not only on the API, but also the inner workings and best practices. Consistent No feature should be provided to cover a single edge case; instead, the broader problem should be taken care of
+with a fully fletched solution. In case it&#39;s out of the scope, not implementing a single-case feature also leaves room for
+third-party tools to take their go on it. Efficient The development should be streamlined, as much as it&#39;s feasible for multi-version ,
+with easy syntax and minimal task runtime. Released under the LGPL-3.0 License by KikuGie (git.kikugie@protonmail.com she/her) 
+ window.__VP_HASH_MAP__=JSON.parse("{\"blog_changes_0.10.md\":\"CjHrA2gQ\",\"blog_changes_0.11.md\":\"CA7YgK4r\",\"blog_changes_0.4.md\":\"gsVMIR6U\",\"blog_changes_0.5.md\":\"F9PjZRYm\",\"blog_changes_0.6.md\":\"BYVopzNZ\",\"blog_changes_0.7.md\":\"BgkHmCq0\",\"blog_changes_0.8.md\":\"CU7ALBav\",\"blog_changes_0.9.md\":\"COI1oQV3\",\"blog_changes_fletching-table.md\":\"DZp-g-64\",\"blog_changes_index.md\":\"BgRvZ5Vc\",\"blog_changes_intellij-plugin.md\":\"CKh07D6O\",\"blog_index.md\":\"B2ZTeqLL\",\"blog_story_0.10-documents.md\":\"DNAt7JMj\",\"blog_story_0.6-update.md\":\"CgZJ5Era\",\"blog_story_0.7-update.md\":\"1VNcFV3I\",\"blog_story_dev-update-1.md\":\"BUcw9osh\",\"blog_story_dev-update-2.md\":\"CuxEnCxc\",\"blog_story_dev-update-3.md\":\"DXgHJD1P\",\"blog_story_hello-codeberg.md\":\"Cl-dHnK7\",\"feedback.md\":\"CnMARgO4\",\"index.md\":\"DTWo-cUg\",\"projects.md\":\"-kyadrCD\",\"statistics.md\":\"DYQuqXVZ\",\"template.md\":\"CzxW8zmh\",\"wiki_v2_faq.md\":\"BSaJ93ZV\",\"wiki_v2_file-glossary.md\":\"CTDrJA1F\",\"wiki_v2_glossary.md\":\"ClUcywaN\",\"wiki_v2_guides_index.md\":\"vXGyeTOF\",\"wiki_v2_guides_start_build-setup.md\":\"CddiU_CJ\",\"wiki_v2_guides_start_comment-overview.md\":\"DVCMG7VF\",\"wiki_v2_guides_start_introduction.md\":\"LVhdJQ9W\",\"wiki_v2_guides_start_project-setup.md\":\"Cj9VCW3n\",\"wiki_v2_guides_tips_interface-injection.md\":\"C9y1ZfYN\",\"wiki_v2_guides_tips_loom-back-compat.md\":\"6we39SKW\",\"wiki_v2_guides_tips_multiloader.md\":\"B0UhvDuL\",\"wiki_v2_guides_tips_resource-processing.md\":\"DxP90Qly\",\"wiki_v2_guides_tools_fabric-events.md\":\"CXe34DH3\",\"wiki_v2_guides_tools_minecraft-changes.md\":\"CYxfM16t\",\"wiki_v2_index.md\":\"BqxHBW7f\",\"wiki_v2_reference_fletching-table_ct-conversion.md\":\"U0iVefPi\",\"wiki_v2_reference_fletching-table_dependencies.md\":\"B1kBs5fw\",\"wiki_v2_reference_fletching-table_entrypoints.md\":\"DgeKSNbw\",\"wiki_v2_reference_fletching-table_index.md\":\"ey4k7QUW\",\"wiki_v2_reference_fletching-table_languages.md\":\"CUA6jsq9\",\"wiki_v2_reference_fletching-table_mixins.md\":\"DV-fVBTW\",\"wiki_v2_reference_fletching-table_relocation.md\":\"C3r6eraq\",\"wiki_v2_reference_gradle-api_custom-formats.md\":\"D2ulhx2U\",\"wiki_v2_reference_gradle-api_data-driven-setup.md\":\"BsywCmD0\",\"wiki_v2_reference_gradle-api_project-controller.md\":\"B-kEr2KC\",\"wiki_v2_reference_gradle-api_project-model.md\":\"CM7lY4Ns\",\"wiki_v2_reference_gradle-api_structured-properties.md\":\"BybvudNE\",\"wiki_v2_reference_gradle-api_version-operations.md\":\"NhThOYeE\",\"wiki_v2_reference_ij-plugin_code-editing.md\":\"iuJvq6QB\",\"wiki_v2_reference_ij-plugin_code-visuals.md\":\"ByjWgKPE\",\"wiki_v2_reference_ij-plugin_getting-started.md\":\"wAIc4xfI\",\"wiki_v2_reference_ij-plugin_version-management.md\":\"DoTya1sh\",\"wiki_v2_reference_index.md\":\"Des5mopp\",\"wiki_v2_reference_syntax_conditions.md\":\"B7hjL9sb\",\"wiki_v2_reference_syntax_replacements.md\":\"DIjglBP5\",\"wiki_v2_reference_syntax_scopes.md\":\"DrEiIWaw\",\"wiki_v2_reference_syntax_swaps.md\":\"CS3heuhE\"}");window.__VP_SITE_DATA__=JSON.parse("{\"lang\":\"en-US\",\"dir\":\"ltr\",\"title\":\"Stonecutter\",\"description\":\"Modern Gradle plugin for multi-version management and code preprocessing\",\"base\":\"/\",\"head\":[],\"router\":{\"prefetchLinks\":true},\"appearance\":\"dark\",\"themeConfig\":{\"logo\":\"/assets/stonecutter.svg\",\"versions\":{\"versions\":[\"0.11\",\"0.10\",\"0.9\",\"0.8\"],\"latest\":{\"0.11\":\"0.11-alpha.1\",\"0.10\":\"0.10.1\",\"0.9\":\"0.9.8\",\"0.8\":\"0.8.4\"},\"current\":\"0.10\",\"plugins\":[{\"text\":\"🔌 IntelliJ Plugin (0.24.1)\",\"link\":\"/blog/changes/intellij-plugin\"},{\"text\":\"🏹 Fletching Table (0.2.0-beta.3)\",\"link\":\"/blog/changes/fletching-table\"}]},\"nav\":[{\"text\":\"Home\",\"link\":\"/\"},{\"text\":\"Wiki\",\"link\":\"/wiki/v2\"},{\"text\":\"Blog\",\"link\":\"/blog/\"},{\"text\":\"Tools\",\"items\":[{\"text\":\"📔 Code Documentation\",\"link\":\"/dokka/index.html\",\"target\":\"_self\"},{\"text\":\"⚙️ Template Generator\",\"link\":\"/template\"},{\"text\":\"📊 Project Statistics\",\"link\":\"/statistics\"},{\"text\":\"🏷️ Projects using Stonecutter\",\"link\":\"/projects\"},{\"text\":\"💬 Feedback Survey\",\"link\":\"/feedback\"},{\"text\":\"🔌 IntelliJ Plugin\",\"link\":\"https://plugins.jetbrains.com/plugin/25044-stonecutter-dev/\"}]},{\"component\":\"SCVersionSelect\"}],\"sidebar\":{\"/wiki/v2/\":[{\"text\":\"Guides\",\"link\":\"/wiki/v2/guides/\"},{\"text\":\"Reference\",\"link\":\"/wiki/v2/reference/\"},{\"text\":\"Changelog\",\"link\":\"/blog/changes/\"},{\"text\":\"Basics\",\"items\":[{\"text\":\"FAQ\",\"link\":\"/wiki/v2/faq\"},{\"text\":\"Glossary\",\"link\":\"/wiki/v2/glossary\"},{\"text\":\"File Glossary\",\"link\":\"/wiki/v2/file-glossary\"}]}],\"/wiki/v2/guides/\":[{\"text\":\" LGPL-3.0 License by KikuGie (git.kikugie@protonmail.com she/her)\"}},\"locales\":{},\"scrollOffset\":134,\"cleanUrls\":true}"); 
+ 
+ 
+ 

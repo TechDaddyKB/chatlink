@@ -23,6 +23,7 @@ public final class ReviveManager {
 	private boolean pendingRevive;
 	private String pendingBy = "";
 	private long invulnerableUntil;
+	private boolean reviveNextTick;
 
 	ReviveManager(ChatLinkServer s) {
 		this.s = s;
@@ -30,6 +31,14 @@ public final class ReviveManager {
 
 	private ChatLinkConfig cfg() {
 		return s.cfg();
+	}
+
+	/** Every server tick. */
+	public void tick() {
+		if (!reviveNextTick) return;
+		reviveNextTick = false;
+		ServerPlayer p = s.player();
+		if (p != null && !p.isDeadOrDying()) doRevive(p, pendingBy);
 	}
 
 	public boolean invulnerable() {
@@ -74,8 +83,10 @@ public final class ReviveManager {
 			case AUTO -> finishRevive(p, "auto", "auto");
 			case CHAT -> {
 				if (pendingRevive) {
+					// Vanilla switches to spectator right after this event; revive on the next tick.
 					pendingRevive = false;
-					doRevive(p, pendingBy);
+					reviveNextTick = true;
+					s.run().awaitingRevive = true;
 				} else {
 					s.run().awaitingRevive = true;
 				}
@@ -91,8 +102,10 @@ public final class ReviveManager {
 		ServerPlayer p = s.player();
 		if (p == null) return "no_player";
 		if (p.isDeadOrDying() || p.isRemoved()) {
+			// Still on the death screen: respawn for them; afterRespawn finishes the revive.
 			pendingRevive = true;
 			pendingBy = by;
+			s.runtime.bridge().respawn();
 			return null;
 		}
 		doRevive(p, by);

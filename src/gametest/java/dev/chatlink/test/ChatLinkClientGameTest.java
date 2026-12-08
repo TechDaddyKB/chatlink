@@ -39,6 +39,10 @@ public class ChatLinkClientGameTest implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
 		this.ctx = context;
+		if (Boolean.getBoolean("chatlink.liveCuebot")) {
+			runLive();
+			return;
+		}
 		try (MockCuebot m = new MockCuebot()) {
 			this.mock = m;
 			run();
@@ -85,7 +89,11 @@ public class ChatLinkClientGameTest implements FabricClientGameTest {
 				check(full.has(k), "full snapshot has " + k);
 			}
 			check(full.get("hardcore").getAsBoolean(), "world is hardcore");
-			note("PASS full snapshot on join (" + full.size() + " keys)");
+			ctx.waitTicks(40);
+			long joins = mock.since(m1).stream().filter(is("stats", "scope", "full", "in_world", "true")).count();
+			long hellos = mock.since(m1).stream().filter(is("hello", "in_world", "true")).count();
+			check(joins == 1 && hellos == 1, "one hello and one full snapshot on join (got " + hellos + " / " + joins + ")");
+			note("PASS full snapshot on join (" + full.size() + " keys), sent once");
 			ctx.takeScreenshot("chatlink-joined");
 
 			// 3. Channel-point heal runs at once.
@@ -212,6 +220,19 @@ public class ChatLinkClientGameTest implements FabricClientGameTest {
 			check(gameMode(sp) == GameType.SURVIVAL, "survival after chat revive");
 			note("PASS death + chat revive");
 
+			// 12b. CHAT revive while still on the death screen: the mod presses respawn itself.
+			ctx.waitTicks(20 * 6);
+			m = mock.mark();
+			sp.getServer().runCommand("kill @a");
+			await(m, is("event", "event", "awaiting_revive"), 200, "awaiting_revive (death screen)");
+			ctx.waitForScreen(DeathScreen.class);
+			mock.send("{\"cmd\":\"revive\",\"viewer\":\"savior2\",\"redemptionId\":\"r7\"}");
+			await(m, is("event", "event", "revive", "mode", "chat"), 200, "revive from the death screen");
+			ctx.waitTicks(20);
+			check(gameMode(sp) == GameType.SURVIVAL, "survival after revive from the death screen");
+			check(ctx.computeOnClient(mc -> !(mc.gui.screen() instanceof DeathScreen)), "death screen closed");
+			note("PASS chat revive straight from the death screen");
+
 			// 13. IN_PLACE: death cancelled, counted.
 			c.reviveMode = ChatLinkConfig.ReviveMode.IN_PLACE;
 			ctx.waitTicks(20 * 6); // let the revive invulnerability end
@@ -219,7 +240,7 @@ public class ChatLinkClientGameTest implements FabricClientGameTest {
 			sp.getServer().runCommand("kill @a");
 			JsonObject d2 = await(m, is("event", "event", "death"), 200, "death event (in place)");
 			await(m, is("event", "event", "revive", "mode", "in_place"), 200, "in-place revive");
-			check(d2.get("deaths").getAsInt() == 2, "deaths = 2 after in-place death (got " + d2.get("deaths") + ")");
+			check(d2.get("deaths").getAsInt() == 3, "deaths = 3 after in-place death (got " + d2.get("deaths") + ")");
 			boolean alive = sp.getServer().computeOnServer(s -> s.getPlayerList().getPlayers().getFirst().isAlive());
 			check(alive, "alive after in-place revive");
 			note("PASS death + revive in place");
@@ -235,7 +256,7 @@ public class ChatLinkClientGameTest implements FabricClientGameTest {
 			ctx.waitTicks(10);
 			check(gameMode(sp) == GameType.SURVIVAL, "survival after auto respawn");
 			JsonObject d3 = await(m, is("stats", "scope", "delta").and(o -> o.has("deaths")), 200, "deaths delta");
-			check(d3.get("deaths").getAsInt() == 3, "deaths = 3 (got " + d3.get("deaths") + ")");
+			check(d3.get("deaths").getAsInt() == 4, "deaths = 4 (got " + d3.get("deaths") + ")");
 			note("PASS death + auto respawn, deaths counted");
 			ctx.takeScreenshot("chatlink-end");
 			m1 = mock.mark();
@@ -270,6 +291,50 @@ public class ChatLinkClientGameTest implements FabricClientGameTest {
 			note("PASS survival: normal respawn, grace period, then effect");
 		}
 		note("ALL CHECKS PASSED");
+	}
+
+	/**
+	 * Live mode (./gradlew runClientGameTest -PliveCuebot): connects to the real Cuebot on
+	 * ws://127.0.0.1:9000/, opens a hardcore world and stays in it so Cuebot's test actions can be
+	 * run against it from outside. Ends after chatlink.liveSeconds (default 180) real seconds.
+	 */
+	private void runLive() {
+		ChatLinkRuntime rt = ChatLinkRuntime.get();
+		ChatLinkConfig c = rt.config;
+		c.serverUrl = "ws://127.0.0.1:9000/";
+		c.reconnectSeconds = 5;
+		c.graceJoinSeconds = 3;
+		c.harmfulGapSeconds = 2;
+		c.refundWaitSeconds = 15;
+		c.waitWhileInMenus = false;
+		rt.configChanged();
+		long seconds = Long.getLong("chatlink.liveSeconds", 180);
+		try (TestSingleplayerContext sp = ctx.worldBuilder()
+			.adjustSettings(s -> {
+				s.setGameMode(WorldCreationUiState.SelectedGameMode.HARDCORE);
+				s.setName("ChatLink Live Test");
+			}).create()) {
+			sp.getConnection().waitForChunksRender();
+			// Things for the inventory tests to work with.
+			sp.getServer().runCommand("give @a minecraft:iron_sword");
+			sp.getServer().runCommand("give @a minecraft:bread 4");
+			// Keep the test player alive through every Cuebot test (mobs, TNT, lightning).
+			sp.getServer().runCommand("effect give @a minecraft:resistance infinite 4 true");
+			note("LIVE in world; Cuebot connection: " + rt.transport.state());
+			long end = System.currentTimeMillis() + seconds * 1000L;
+			int shot = 0;
+			long nextShot = System.currentTimeMillis() + 30_000L;
+			while (System.currentTimeMillis() < end) {
+				ctx.waitTick();
+				sleep();
+				if (System.currentTimeMillis() >= nextShot) {
+					ctx.takeScreenshot("chatlink-live-" + (++shot));
+					nextShot += 30_000L;
+				}
+			}
+			ctx.takeScreenshot("chatlink-live-end");
+			note("LIVE done; connection: " + rt.transport.state());
+		}
 	}
 
 	private static int findSword(ServerPlayer p) {

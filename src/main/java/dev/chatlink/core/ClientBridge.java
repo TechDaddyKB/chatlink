@@ -23,6 +23,10 @@ public interface ClientBridge {
 		return false;
 	}
 
+	/** Presses the death screen's respawn button for the player (a chat revive arrived while it is open). */
+	default void respawn() {
+	}
+
 	/** Milliseconds spent in menus since the last call. */
 	default long takeMenuMillis() {
 		return 0;

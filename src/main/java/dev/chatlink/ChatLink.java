@@ -80,9 +80,8 @@ public final class ChatLink implements ModInitializer {
 			LOG.warn("ChatLink v1 works in single-player only; dedicated servers are not supported yet.");
 			return;
 		}
+		// hello, capabilities and the full snapshot go out when the player joins (ChatLinkServer.onJoin).
 		rt.setActive(new ChatLinkServer(server, rt));
-		ChatLinkServer s = rt.active();
-		if (rt.transport.state() == dev.chatlink.core.transport.Transport.State.CONNECTED) s.onConnected();
 	}
 
 	/** The ChatLink state of this server, or null (another server, or none open). */

@@ -44,7 +44,6 @@ public final class ChatLinkServer {
 	private long nextBatchTick;
 	private Map<String, Object> lastSent = new LinkedHashMap<>();
 	private boolean wasOnFire;
-	private boolean fullPending;
 	private boolean dirty;
 
 	public ChatLinkServer(MinecraftServer server, ChatLinkRuntime runtime) {
@@ -113,11 +112,12 @@ public final class ChatLinkServer {
 
 	// ---------------------------------------------------------------- lifecycle
 
+	/** The link came up while this world is open. Before the player joins, onJoin sends everything. */
 	public void onConnected() {
+		if (player() == null) return;
 		send(runtime.hello());
 		runtime.sendCapabilities();
-		if (player() != null) sendFull("reconnect");
-		else fullPending = true;
+		sendFull("reconnect");
 	}
 
 	public void onJoin(ServerPlayer p) {
@@ -133,10 +133,7 @@ public final class ChatLinkServer {
 		tick++;
 		runtime.serverTick = tick;
 		ServerPlayer p = player();
-		if (p != null && fullPending) {
-			fullPending = false;
-			sendFull("join");
-		}
+		revive.tick();
 		router.tick(p);
 		if (p != null && tick % 20 == 0) poll(p);
 		if (p != null && tick >= nextBatchTick) {

@@ -70,7 +70,7 @@ final class SpawnEffects {
 		List<? extends Entity> spawned = ChatMobs.spawn(c, type, c.amount, ChatMobs.TAG_MOB, hostile && c.cfg.chatMobsTargetPlayer);
 		if (spawned.isEmpty()) return Outcome.fail("spawn_failed");
 		String name = type.getDescription().getString();
-		return Outcome.done((spawned.size() > 1 ? spawned.size() + "× " : "a ") + name);
+		return Outcome.done((spawned.size() > 1 ? spawned.size() + "× " : "aeiouAEIOU".indexOf(name.charAt(0)) >= 0 ? "an " : "a ") + name);
 	}
 
 	static EntityType<?> entity(String path) {

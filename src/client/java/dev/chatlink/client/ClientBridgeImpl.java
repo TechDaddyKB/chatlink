@@ -43,6 +43,17 @@ final class ClientBridgeImpl implements ClientBridge {
 	}
 
 	@Override
+	public void respawn() {
+		Minecraft mc = Minecraft.getInstance();
+		mc.execute(() -> {
+			if (mc.player != null && mc.player.isDeadOrDying()) {
+				mc.player.respawn();
+				mc.gui.setScreen(null);
+			}
+		});
+	}
+
+	@Override
 	public boolean inMenu() {
 		Minecraft mc = Minecraft.getInstance();
 		return mc.level != null && mc.gui.screen() != null;

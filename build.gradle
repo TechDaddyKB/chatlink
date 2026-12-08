@@ -80,3 +80,9 @@ loom {
 		}
 	}
 }
+
+// Live mode for the game test: ./gradlew runClientGameTest -PliveCuebot (connects to the real Cuebot on port 9000).
+if (project.hasProperty('liveCuebot')) {
+	loom.runs.clientGameTest.vmArg "-Dchatlink.liveCuebot=true"
+	loom.runs.clientGameTest.vmArg "-Dchatlink.liveSeconds=${project.findProperty('liveSeconds') ?: '180'}"
+}

@@ -164,6 +164,7 @@ public final class ChatLinkServer {
 	}
 
 	public void close() {
+		router.refuseAllWaiting("world_closed");
 		save();
 		send(Msg.of("event").put("event", "world_closed").put("world", worldName()));
 	}

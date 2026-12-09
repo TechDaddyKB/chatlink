@@ -220,7 +220,9 @@ def make_world_locked(mc, java, version):
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     for line in p.stdout:
         if re.search(r"Done \(", line):
-            p.stdin.write("stop\n")
+            # No natural mob spawning (superflat slimes would kill the test player); commands still
+            # spawn mobs. The rule was renamed in 1.21.11; the unknown spelling is just an error.
+            p.stdin.write("gamerule doMobSpawning false\ngamerule spawn_mobs false\nstop\n")
             p.stdin.flush()
     p.wait(120)
     os.makedirs(os.path.dirname(template), exist_ok=True)
@@ -269,6 +271,7 @@ def main():
     ap.add_argument("--loader-version")
     ap.add_argument("--fabric-api")
     ap.add_argument("--java")
+    ap.add_argument("--script", default=os.path.join(ROOT, "tools", "smoke.script"), help="mock bot script to run")
     a = ap.parse_args()
     java = a.java or java_for(a.mc)
     loader_version = a.loader_version
@@ -343,7 +346,7 @@ def main():
     log_base = os.path.join(ROOT, "build", "smoke", f"prod-{tag}")
     os.makedirs(os.path.dirname(log_base), exist_ok=True)
     mock = subprocess.Popen([sys.executable, "-I", os.path.join(ROOT, "tools", "mock_cuebot.py"), "--port", str(port),
-                             "--script", os.path.join(ROOT, "tools", "smoke.script"), "--timeout", "600"],
+                             "--script", a.script, "--timeout", "600"],
                             stdout=open(log_base + ".mock.log", "w"), stderr=subprocess.STDOUT)
     env = dict(os.environ)
     env.pop("WAYLAND_DISPLAY", None)

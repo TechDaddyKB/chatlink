@@ -35,8 +35,11 @@ import java.util.regex.Pattern;
  * </ul>
  */
 public final class CommandRouter {
-	/** Refusal reasons that mean "a switch is off": queued bits effects wait for the switch instead. */
-	private static final Set<String> SWITCH_REASONS = Set.of("disabled", "tier_disabled", "mob_not_allowed", "item_not_allowed", "effect_not_allowed");
+	/**
+	 * Refusal reasons that mean "a switch is off": queued bits effects wait for the switch instead.
+	 * A mob, item or potion that is not on the lists is refused instead (a typo would wait forever).
+	 */
+	private static final Set<String> SWITCH_REASONS = Set.of("disabled", "tier_disabled");
 	private static final Pattern REDEMPTION = Pattern.compile("redemptionId\"?\\s*[:=]\\s*\"?([A-Za-z0-9_-]+)");
 	private static final Pattern REWARD = Pattern.compile("rewardId\"?\\s*[:=]\\s*\"?([A-Za-z0-9_-]+)");
 
@@ -66,9 +69,11 @@ public final class CommandRouter {
 		if (cmd == null) {
 			Matcher r = REDEMPTION.matcher(raw);
 			Matcher w = REWARD.matcher(raw);
+			String redemption = r.find() ? r.group(1) : "";
 			ChatLink.LOG.warn("ChatLink: could not read command from Cuebot: {}", raw);
-			s.send(Msg.of("result").put("status", "refused").put("reason", "parse")
-				.put("redemptionId", r.find() ? r.group(1) : "").put("rewardId", w.find() ? w.group(1) : "")
+			// A redemption id means channel points: say so, so the bot refunds it.
+			s.send(Msg.of("result").put("status", "refused").put("reason", "parse").put("refundable", !redemption.isEmpty())
+				.put("redemptionId", redemption).put("rewardId", w.find() ? w.group(1) : "")
 				.put("raw", raw.length() > 200 ? raw.substring(0, 200) : raw));
 			return;
 		}
@@ -257,7 +262,7 @@ public final class CommandRouter {
 			ran++;
 			if (!cfg().paidChaosMode) {
 				nextPaidTick = s.now() + Math.max(0, cfg().paidSpacingSeconds) * 20L;
-				break;
+				if (!force) break; // /chatlink queue fire runs everything that can run
 			}
 		}
 		return ran;
@@ -354,6 +359,13 @@ public final class CommandRouter {
 			.put("tier", tier == null ? "" : tier.key())
 			.put("queue_len", rt().queue.size());
 		s.send(m);
+	}
+
+	/** The world is closing: refuse every waiting channel-point effect so the bot refunds it. */
+	public void refuseAllWaiting(String reason) {
+		for (Waiting w : waiting) reply(w.cmd, "refused", reason, "", null);
+		waiting.clear();
+		rt().waitingCount = 0;
 	}
 
 	public int waitingCount() {

@@ -106,7 +106,9 @@ final class ChaosEffects {
 			c -> {
 				String name = c.cmd.get("effect");
 				if (name == null) {
-					List<String> ok = DEBUFFS.entrySet().stream().filter(e -> e.getValue().allowed(c.cfg)).map(Map.Entry::getKey).toList();
+					// Allowed by the tier switches and present in this Minecraft version (oozing and co. are 1.20.5+).
+					List<String> ok = DEBUFFS.entrySet().stream().filter(e -> e.getValue().allowed(c.cfg))
+						.map(Map.Entry::getKey).filter(n -> GiftEffects.mobEffect(n) != null).toList();
 					if (ok.isEmpty()) return "tier_disabled";
 					name = ok.get(c.random.nextInt(ok.size()));
 				}

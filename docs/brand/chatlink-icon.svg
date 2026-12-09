@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>ChatLink</title>
+  <defs>
+    <!-- The Cuebot / Tech Daddy Digital brand gradient (techdaddydigital.com, 115deg). -->
+    <linearGradient id="brand" gradientUnits="userSpaceOnUse" x1="40" y1="70" x2="472" y2="442">
+      <stop offset="0" stop-color="#0195DA"/>
+      <stop offset="0.32" stop-color="#0195DA"/>
+      <stop offset="0.55" stop-color="#00B361"/>
+      <stop offset="0.77" stop-color="#AF0070"/>
+      <stop offset="1" stop-color="#6E0075"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="100" fill="url(#brand)"/>
+  <!-- chat bubble -->
+  <rect x="78" y="112" width="250" height="212" rx="46" fill="#fff"/>
+  <path d="M122 316 L196 316 L104 388 Z" fill="#fff" stroke="#fff" stroke-width="10" stroke-linejoin="round"/>
+  <!-- the block inside the bubble: three faces, cut out of the bubble -->
+  <g stroke="#fff" stroke-width="9" stroke-linejoin="round">
+    <path d="M203 146 L263 180 L203 214 L143 180 Z" fill="url(#brand)"/>
+    <path d="M203 146 L263 180 L203 214 L143 180 Z" fill="#fff" fill-opacity="0.35"/>
+    <path d="M143 180 L203 214 L203 290 L143 256 Z" fill="url(#brand)"/>
+    <path d="M203 214 L263 180 L263 256 L203 290 Z" fill="url(#brand)"/>
+    <path d="M203 214 L263 180 L263 256 L203 290 Z" fill="#000" fill-opacity="0.18"/>
+  </g>
+  <!-- grass edge, stepped like pixels -->
+  <path d="M143.0 180.0 L203.0 214.0 L203.0 240.0 L188.0 231.5 L188.0 223.5 L173.0 215.0 L173.0 227.0 L158.0 218.5 L158.0 210.5 L143.0 202.0 Z" fill="#fff" fill-opacity="0.35"/>
+  <path d="M203.0 214.0 L263.0 180.0 L263.0 200.0 L248.0 208.5 L248.0 216.5 L233.0 225.0 L233.0 213.0 L218.0 221.5 L218.0 231.5 L203.0 240.0 Z" fill="#fff" fill-opacity="0.35"/>
+  <!-- the link: a circuit trace out of the bubble to a node -->
+  <path d="M328 218 H382" stroke="#fff" stroke-width="22" stroke-linecap="round"/>
+  <circle cx="410" cy="218" r="36" fill="#fff"/>
+  <path d="M410 254 V330 L372 368" stroke="#fff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <circle cx="366" cy="374" r="16" fill="#fff"/>
+</svg>

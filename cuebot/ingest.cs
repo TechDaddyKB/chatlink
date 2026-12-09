@@ -23,6 +23,7 @@ Func<System.Text.Json.JsonElement, object> val = v =>
         default: return v.ToString();
     }
 };
+// Note: a JSON true/false comes back as "True"/"False" here (.NET), so compare lower-cased.
 Func<string, string> str = k => root.TryGetProperty(k, out var v) ? (v.ValueKind == System.Text.Json.JsonValueKind.String ? v.GetString() ?? "" : v.ToString()) : "";
 // Numbers and true/false go through the "Set global variable" step with autoType, so they are stored as real
 // numbers (overlay counters, greater-than checks). Text goes through globals.set, which never re-reads
@@ -89,12 +90,12 @@ switch (type)
         var status = str("status");
         var line = $"{status} {str("effect")} for {str("viewer")}" + (str("reason") != "" ? $" ({str("reason")})" : "") + (str("detail") != "" ? $": {str("detail")}" : "");
         await set("mc_last_result", line, false);
-        if (status == "refused" && str("refundable") == "true" && str("rewardId") != "" && str("redemptionId") != "")
+        if (status == "refused" && str("refundable").ToLowerInvariant() == "true" && str("rewardId") != "" && str("redemptionId") != "")
         {
             await Cb.Call("twitch.updateRedemption", new { rewardId = str("rewardId"), redemptionId = str("redemptionId"), status = "Cancel" });
             await Cb.Log("ChatLink: refunded " + line, "Info");
         }
-        else if (status == "done" && str("refundable") == "true" && str("rewardId") != "" && str("redemptionId") != "")
+        else if (status == "done" && str("refundable").ToLowerInvariant() == "true" && str("rewardId") != "" && str("redemptionId") != "")
         {
             await Cb.Call("twitch.updateRedemption", new { rewardId = str("rewardId"), redemptionId = str("redemptionId"), status = "Fulfil" });
         }

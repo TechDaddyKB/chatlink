@@ -27,9 +27,9 @@ final class SpawnEffects {
 				} else {
 					tier = MobTier.parse(c.cmd.get("tier", "low"));
 					if (tier == null) return "unknown_tier";
-					List<String> list = tier.mobs(c.cfg);
+					List<String> list = existing(c, tier.mobs(c.cfg));
 					if (list.isEmpty()) return "tier_list_empty";
-					path = MobTier.normalize(list.get(c.random.nextInt(list.size())));
+					path = list.get(c.random.nextInt(list.size()));
 				}
 				if (!tier.enabled(c.cfg)) return "tier_disabled";
 				EntityType<?> type = entity(path);
@@ -52,8 +52,9 @@ final class SpawnEffects {
 					path = MobTier.normalize(mob);
 					if (c.cfg.mobsPassive.stream().map(MobTier::normalize).noneMatch(path::equals)) return "mob_not_allowed";
 				} else {
-					if (c.cfg.mobsPassive.isEmpty()) return "tier_list_empty";
-					path = MobTier.normalize(c.cfg.mobsPassive.get(c.random.nextInt(c.cfg.mobsPassive.size())));
+					List<String> list = existing(c, c.cfg.mobsPassive);
+					if (list.isEmpty()) return "tier_list_empty";
+					path = list.get(c.random.nextInt(list.size()));
 				}
 				EntityType<?> type = entity(path);
 				if (type == null) return "unknown_mob";
@@ -71,6 +72,18 @@ final class SpawnEffects {
 		if (spawned.isEmpty()) return Outcome.fail("spawn_failed");
 		String name = type.getDescription().getString();
 		return Outcome.done((spawned.size() > 1 ? spawned.size() + "× " : "aeiouAEIOU".indexOf(name.charAt(0)) >= 0 ? "an " : "a ") + name);
+	}
+
+	/**
+	 * The list's mobs that exist and are enabled in this world, as normalized ids. A random pick
+	 * skips the rest: the armadillo before 1.20.5, or the breeze on 1.20.3-1.20.6 where it is
+	 * only there with the 1.21 experiment switched on.
+	 */
+	static List<String> existing(EffectContext c, List<String> mobs) {
+		return mobs.stream().map(MobTier::normalize).filter(m -> {
+			EntityType<?> t = entity(m);
+			return t != null && t.isEnabled(c.level.enabledFeatures());
+		}).toList();
 	}
 
 	static EntityType<?> entity(String path) {

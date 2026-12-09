@@ -1,0 +1,46 @@
+# Random picks (mobs, passive mobs, bad potions) on any version: none may be refused.
+# python3 tools/prod_smoke.py <loader> <mc> --jar ... --script tools/picks.script
+# Random picks must skip mobs and potion effects this Minecraft version doesn't have.
+wait hello
+wait stats:reason=join
+{"cmd":"spawn","tier":"high","viewer":"p","source":"bits"}
+wait result:effect=spawn,status=done
+{"cmd":"clear_mobs"}
+wait result:effect=clear_mobs,status=done
+{"cmd":"spawn","tier":"high","viewer":"p","source":"bits"}
+wait result:effect=spawn,status=done
+{"cmd":"clear_mobs"}
+wait result:effect=clear_mobs,status=done
+{"cmd":"spawn","tier":"high","viewer":"p","source":"bits"}
+wait result:effect=spawn,status=done
+{"cmd":"clear_mobs"}
+wait result:effect=clear_mobs,status=done
+{"cmd":"spawn","tier":"high","viewer":"p","source":"bits"}
+wait result:effect=spawn,status=done
+{"cmd":"clear_mobs"}
+wait result:effect=clear_mobs,status=done
+{"cmd":"spawn","tier":"high","viewer":"p","source":"bits"}
+wait result:effect=spawn,status=done
+{"cmd":"clear_mobs"}
+wait result:effect=clear_mobs,status=done
+{"cmd":"spawn","tier":"high","viewer":"p","source":"bits"}
+wait result:effect=spawn,status=done
+{"cmd":"clear_mobs"}
+wait result:effect=clear_mobs,status=done
+{"cmd":"spawn_passive","viewer":"p","source":"bits"}
+wait result:effect=spawn_passive,status=done
+{"cmd":"spawn_passive","viewer":"p","source":"bits"}
+wait result:effect=spawn_passive,status=done
+{"cmd":"spawn_passive","viewer":"p","source":"bits"}
+wait result:effect=spawn_passive,status=done
+{"cmd":"potion","viewer":"p","source":"bits","seconds":1}
+wait result:effect=potion,status=done
+{"cmd":"potion","viewer":"p","source":"bits","seconds":1}
+wait result:effect=potion,status=done
+{"cmd":"potion","viewer":"p","source":"bits","seconds":1}
+wait result:effect=potion,status=done
+{"cmd":"potion","viewer":"p","source":"bits","seconds":1}
+wait result:effect=potion,status=done
+{"cmd":"clear_mobs"}
+wait result:effect=clear_mobs,status=done
+quit

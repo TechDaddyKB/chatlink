@@ -23,7 +23,7 @@ jobs:
     outputs:
       list: ${{ steps.list.outputs.list }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: list
         run: echo "list=$(ls versions | sed 's/\.properties$//' | sort -V | jq -R . | jq -cs .)" >> "$GITHUB_OUTPUT"
 
@@ -35,15 +35,15 @@ jobs:
       matrix:
         mc: ${{ fromJson(needs.versions.outputs.list) }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '25'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - name: Build all loaders for Minecraft ${{ matrix.mc }}
         run: ./gradlew collectJars :common:test -Pmc=${{ matrix.mc }} --console=plain
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: chatlink-${{ matrix.mc }}
           path: dist/*.jar
@@ -57,8 +57,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true

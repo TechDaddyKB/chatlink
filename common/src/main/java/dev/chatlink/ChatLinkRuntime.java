@@ -219,7 +219,8 @@ public final class ChatLinkRuntime implements Transport.Listener {
 	private void handleWithoutWorld(String text) {
 		Command cmd = TolerantParser.parse(text);
 		if (cmd == null) {
-			send(Msg.of("error").put("reason", "parse").put("raw", text.length() > 200 ? text.substring(0, 200) : text));
+			String why = text.length() > TolerantParser.MAX_LENGTH ? "too_long" : "parse";
+			send(Msg.of("error").put("reason", why).put("raw", text.length() > 200 ? text.substring(0, 200) : text));
 			return;
 		}
 		switch (cmd.cmd()) {

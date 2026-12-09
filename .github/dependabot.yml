@@ -1,0 +1,17 @@
+# Dependabot version updates.
+#
+# GitHub Actions: kept up to date (the build workflow's actions).
+#
+# Gradle is left out on purpose: the Minecraft, loader and API versions are pinned per Minecraft
+# version in versions/*.properties (Dependabot can't read those, and they must match the game, not
+# the newest release). The libraries Dependabot alerts list under settings.gradle are Minecraft's
+# own (netty, guava, log4j...) or build tools; ChatLink's jars contain none of them.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]

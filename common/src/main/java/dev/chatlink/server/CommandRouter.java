@@ -67,12 +67,14 @@ public final class CommandRouter {
 	public void handle(String raw) {
 		Command cmd = TolerantParser.parse(raw);
 		if (cmd == null) {
-			Matcher r = REDEMPTION.matcher(raw);
-			Matcher w = REWARD.matcher(raw);
+			boolean tooLong = raw.length() > TolerantParser.MAX_LENGTH;
+			String start = tooLong ? raw.substring(0, 4096) : raw; // look for the refund ids near the start only
+			Matcher r = REDEMPTION.matcher(start);
+			Matcher w = REWARD.matcher(start);
 			String redemption = r.find() ? r.group(1) : "";
-			ChatLink.LOG.warn("ChatLink: could not read command from Cuebot: {}", raw);
+			ChatLink.LOG.warn("ChatLink: could not read command from Cuebot: {}", raw.length() > 200 ? raw.substring(0, 200) + "…" : raw);
 			// A redemption id means channel points: say so, so the bot refunds it.
-			s.send(Msg.of("result").put("status", "refused").put("reason", "parse").put("refundable", !redemption.isEmpty())
+			s.send(Msg.of("result").put("status", "refused").put("reason", tooLong ? "too_long" : "parse").put("refundable", !redemption.isEmpty())
 				.put("redemptionId", redemption).put("rewardId", w.find() ? w.group(1) : "")
 				.put("raw", raw.length() > 200 ? raw.substring(0, 200) : raw));
 			return;

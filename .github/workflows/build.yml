@@ -12,6 +12,11 @@ on:
 permissions:
   contents: read
 
+# 25 builds download from the same Maven repositories at once; an occasional request fails.
+# Let Gradle retry downloads more often, with a longer back-off, before failing a build.
+env:
+  GRADLE_OPTS: -Dorg.gradle.internal.repository.max.retries=6 -Dorg.gradle.internal.repository.initial.backoff=2000 -Dorg.gradle.internal.http.connectionTimeout=60000 -Dorg.gradle.internal.http.socketTimeout=60000
+
 jobs:
   versions:
     runs-on: ubuntu-latest

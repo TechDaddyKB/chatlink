@@ -13,7 +13,11 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /** Single-player implementation: the integrated server calls straight into the client. */
 final class ClientBridgeImpl implements ClientBridge {
+	//? if >=1.20.3 {
 	private static final SystemToast.SystemToastId TOAST = new SystemToast.SystemToastId(4000L);
+	//?} else {
+	//: private static final SystemToast.SystemToastIds TOAST = SystemToast.SystemToastIds.PERIODIC_NOTIFICATION;
+	//?}
 
 	private final AtomicLong menuMillis = new AtomicLong();
 	/** Active tricks: id -> end time (ms). Client thread only. */
@@ -64,6 +68,11 @@ final class ClientBridgeImpl implements ClientBridge {
 	}
 
 	@Override
+	public boolean gamePaused() {
+		return Minecraft.getInstance().isPaused();
+	}
+
+	@Override
 	public boolean inMenu() {
 		Minecraft mc = Minecraft.getInstance();
 		return mc.level != null && ClientCompat.screen(mc) != null;
@@ -90,8 +99,8 @@ final class ClientBridgeImpl implements ClientBridge {
 			if (now >= tricks.get(id)) end(id);
 		}
 		if (tricks.containsKey("spin")) mc.player.setYRot(mc.player.getYRot() + 18f);
-		if (tricks.containsKey("hotbar_lock") && lockedSlot >= 0 && mc.player.getInventory().getSelectedSlot() != lockedSlot) {
-			mc.player.getInventory().setSelectedSlot(lockedSlot);
+		if (tricks.containsKey("hotbar_lock") && lockedSlot >= 0 && dev.chatlink.compat.Mc.selectedSlot(mc.player.getInventory()) != lockedSlot) {
+			dev.chatlink.compat.Mc.setSelectedSlot(mc.player.getInventory(), lockedSlot);
 		}
 	}
 
@@ -109,7 +118,7 @@ final class ClientBridgeImpl implements ClientBridge {
 				savedSensitivity = mc.options.sensitivity().get();
 				mc.options.sensitivity().set(Math.min(savedSensitivity, 0.05));
 			}
-			case "hotbar_lock" -> lockedSlot = mc.player == null ? 0 : mc.player.getInventory().getSelectedSlot();
+			case "hotbar_lock" -> lockedSlot = mc.player == null ? 0 : dev.chatlink.compat.Mc.selectedSlot(mc.player.getInventory());
 			default -> {
 			}
 		}

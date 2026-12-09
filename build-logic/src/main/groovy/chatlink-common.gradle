@@ -1,4 +1,7 @@
-// Settings shared by every subproject: Java 25, jar names, and the values put into mod metadata files.
+// Settings shared by every subproject: Java version, jar names, version blocks in the sources,
+// and the values put into mod metadata files.
+import dev.chatlink.build.VersionBlocks
+
 plugins {
 	id 'java-library'
 }
@@ -10,7 +13,7 @@ def isBeta = (loader == 'neoforge' && "${neoforge_version}".contains('beta')) ||
 group = mod_group
 version = "${mod_version}${isBeta ? '-beta' : ''}"
 base {
-	archivesName = "${mod_id}-${loader}-${minecraft_version}"
+	archivesName = "${mod_id}-${loader}-${mc_label}"
 }
 
 java {
@@ -18,7 +21,53 @@ java {
 	withSourcesJar()
 }
 
+// Sources are written for the default Minecraft (mc= in gradle.properties); VersionBlocks switches
+// the //? blocks for any other version, and the compiler reads the switched copy. Building the
+// default version compiles src/ directly, so IDEs edit the real files.
+def defaults = new Properties()
+rootProject.file('gradle.properties').withInputStream { defaults.load(it) }
+def switched = defaults.getProperty('mc') != (minecraft_version as String)
+sourceSets.configureEach { ss ->
+	def dir = file("src/${ss.name}/java")
+	def task = tasks.register(ss.getTaskName('versionBlocks', 'java'), VersionBlocks) { it ->
+		it.source = dir
+		it.minecraft = minecraft_version as String
+		it.loader = project.name
+		it.renames = rootProject.file('version-renames.txt')
+		it.output = layout.buildDirectory.dir("versioned/${ss.name}/java")
+		onlyIf { dir.exists() }
+	}
+	if (switched) ss.java.srcDirs = [task.flatMap { it.output }]
+}
+
+// ./gradlew versionBlocksNormalize: rewrites src/ so every block is switched for the default
+// version (run after editing blocks; building the default version compiles src/ as it is).
+tasks.register('versionBlocksNormalize') {
+	group = 'build'
+	description = 'Switches the //? version blocks in src/ to the default Minecraft version.'
+	def mc = defaults.getProperty('mc')
+	def loaderName = project.name
+	def roots = sourceSets.collect { file("src/${it.name}/java") }
+	doLast {
+		roots.findAll { it.exists() }.each { root ->
+			root.eachFileRecurse { f ->
+				if (!f.name.endsWith('.java')) return
+				def text = f.getText('UTF-8')
+				def out = VersionBlocks.process(text, mc, loaderName, f.path)
+				if (out != text && !(out == text + '\n')) {
+					f.setText(text.endsWith('\n') ? out : out.substring(0, out.length() - 1), 'UTF-8')
+					println "switched blocks in ${f.name}"
+				}
+			}
+		}
+	}
+}
+
 tasks.withType(JavaCompile).configureEach {
+	// Every Minecraft version builds into the same build/ folders; an incremental compile can keep
+	// classes compiled against the previous version's game (seen: 1.21.5's void SoundManager.play
+	// in the 1.21.6 jar). Always compile everything.
+	options.incremental = false
 	options.encoding = 'UTF-8'
 	options.release = java_version as int
 }
@@ -31,6 +80,7 @@ tasks.withType(Jar).configureEach {
 		'Implementation-Title'  : mod_name,
 		'Implementation-Version': project.version,
 		'Built-On-Minecraft'    : minecraft_version,
+		'Minecraft-Versions'    : mc_list,
 		'Built-For-Loader'      : loader,
 	])
 }
@@ -44,14 +94,18 @@ processResources {
 		author             : mod_author,
 		license            : mod_license,
 		minecraft_version  : minecraft_version,
+		mc_range_fabric    : mc_range_fabric,
+		mc_range_maven     : mc_range_maven,
 		neoforge_version   : project.findProperty('neoforge_version') ?: '',
 		forge_version      : project.findProperty('forge_version') ?: '',
 		forge_major        : ((project.findProperty('forge_version') ?: '0') as String).tokenize('.')[0],
 		java_version       : java_version,
 		pack_format        : project.findProperty('pack_format') ?: '0',
+		// Forge before 26.1 ships Mixin 0.8.5, which knows levels up to JAVA_17.
+		mixin_java         : (java_version as int) >= 21 && !(loader == 'forge' && VersionBlocks.compare(minecraft_version as String, '26.1') < 0) ? 'JAVA_21' : 'JAVA_17',
 	]
 	inputs.properties(props)
-	filesMatching(['fabric.mod.json', 'META-INF/neoforge.mods.toml', 'META-INF/mods.toml', 'pack.mcmeta']) {
+	filesMatching(['chatlink.mixins.json', 'fabric.mod.json', 'META-INF/neoforge.mods.toml', 'META-INF/mods.toml', 'pack.mcmeta']) {
 		expand(props)
 	}
 }

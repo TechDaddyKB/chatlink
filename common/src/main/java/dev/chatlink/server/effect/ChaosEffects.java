@@ -1,5 +1,6 @@
 package dev.chatlink.server.effect;
 
+import dev.chatlink.compat.Mc;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
@@ -10,7 +11,6 @@ import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.clock.WorldClocks;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
@@ -54,9 +54,9 @@ final class ChaosEffects {
 				String t = (String) c.target;
 				int dur = c.seconds(300) * 20;
 				switch (t) {
-					case "clear" -> c.server.setWeatherParameters(dur, 0, false, false);
-					case "rain" -> c.server.setWeatherParameters(0, dur, true, false);
-					default -> c.server.setWeatherParameters(0, dur, true, true);
+					case "clear" -> Mc.setWeather(c.server, dur, 0, false, false);
+					case "rain" -> Mc.setWeather(c.server, 0, dur, true, false);
+					default -> Mc.setWeather(c.server, 0, dur, true, true);
 				}
 				return Outcome.done("made it " + (t.equals("clear") ? "sunny" : t.equals("rain") ? "rain" : "storm"));
 			}));
@@ -88,7 +88,7 @@ final class ChaosEffects {
 			c -> dev.chatlink.core.protocol.Command.isTrue(c.cmd.get("direct")) ? Tier.LETHAL : Tier.DANGEROUS,
 			c -> {
 				boolean direct = dev.chatlink.core.protocol.Command.isTrue(c.cmd.get("direct"));
-				LightningBolt bolt = dev.chatlink.compat.Compat.<LightningBolt>entity("lightning_bolt").create(c.level, EntitySpawnReason.EVENT);
+				LightningBolt bolt = dev.chatlink.compat.Mc.create(dev.chatlink.compat.Compat.<LightningBolt>entity("lightning_bolt"), c.level);
 				if (bolt == null) return Outcome.fail("spawn_failed");
 				Vec3 at = c.player.position();
 				if (!direct) {
@@ -140,7 +140,7 @@ final class ChaosEffects {
 		});
 
 		EffectRegistry.simple("tnt", CHAOS, Tier.LETHAL, "Primed TNT at your feet (fuse=seconds, default 3)", c -> {
-			PrimedTnt tnt = dev.chatlink.compat.Compat.<net.minecraft.world.entity.item.PrimedTnt>entity("tnt").create(c.level, EntitySpawnReason.EVENT);
+			PrimedTnt tnt = dev.chatlink.compat.Mc.create(dev.chatlink.compat.Compat.<net.minecraft.world.entity.item.PrimedTnt>entity("tnt"), c.level);
 			if (tnt == null) return Outcome.fail("spawn_failed");
 			tnt.snapTo(c.player.position());
 			tnt.setFuse(Math.max(20, Math.min(200, c.cmd.getInt("fuse", 3) * 20)));
@@ -173,8 +173,8 @@ final class ChaosEffects {
 			int secs = c.seconds(8);
 			var slow = GiftEffects.mobEffect("slowness");
 			var fatigue = GiftEffects.mobEffect("mining_fatigue");
-			if (slow != null) c.player.addEffect(new net.minecraft.world.effect.MobEffectInstance(slow, secs * 20, 5));
-			if (fatigue != null) c.player.addEffect(new net.minecraft.world.effect.MobEffectInstance(fatigue, secs * 20, 2));
+			if (slow != null) c.player.addEffect(dev.chatlink.compat.Mc.effect(slow, secs * 20, 5));
+			if (fatigue != null) c.player.addEffect(dev.chatlink.compat.Mc.effect(fatigue, secs * 20, 2));
 			return Outcome.timed("froze you for " + secs + "s", secs);
 		});
 
@@ -198,12 +198,9 @@ final class ChaosEffects {
 
 	/** Moves the overworld clock forward to the next given time of day. */
 	static boolean skipTo(MinecraftServer server, int timeOfDay) {
-		var holder = server.registryAccess().get(WorldClocks.OVERWORLD);
-		if (holder.isEmpty()) return false;
-		long now = server.overworld().getOverworldClockTime();
+		long now = Mc.dayTime(server);
 		long target = (now / 24000L) * 24000L + timeOfDay;
 		if (target <= now) target += 24000L;
-		server.clockManager().setTotalTicks(holder.get(), target);
-		return true;
+		return Mc.setDayTime(server, target);
 	}
 }

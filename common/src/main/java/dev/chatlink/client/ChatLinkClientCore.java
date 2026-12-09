@@ -4,7 +4,11 @@ import dev.chatlink.ChatLinkRuntime;
 import dev.chatlink.client.config.ConfigScreen;
 import dev.chatlink.client.hud.StatusHud;
 import net.minecraft.client.Minecraft;
+//? if >=26.1 {
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+//?} else {
+//: import net.minecraft.client.gui.GuiGraphics;
+//?}
 import net.minecraft.client.gui.screens.Screen;
 
 import java.nio.file.Path;
@@ -29,8 +33,29 @@ public final class ChatLinkClientCore {
 	/** End of every client tick. */
 	public static void tick(Minecraft mc) {
 		if (bridge == null) return;
+		openTestWorld(mc);
 		bridge.tick(mc);
 		Keybinds.tick(mc);
+	}
+
+	/**
+	 * Tests only (-Dchatlink.test.openWorld=name): opens that world once the title screen is up.
+	 * Forge opens a quick-play world before it starts its event bus, so the test harness uses
+	 * this on Forge instead of --quickPlaySingleplayer.
+	 */
+	private static String testWorld = System.getProperty("chatlink.test.openWorld");
+
+	private static void openTestWorld(Minecraft mc) {
+		if (testWorld == null || !(ClientCompat.screen(mc) instanceof net.minecraft.client.gui.screens.TitleScreen title)) return;
+		String world = testWorld;
+		testWorld = null;
+		//? if >=1.20.5 {
+		mc.createWorldOpenFlows().openWorld(world, () -> ClientCompat.setScreen(mc, title));
+		//?} elif >=1.20.3 {
+		//: mc.createWorldOpenFlows().checkForBackupAndLoad(world, () -> ClientCompat.setScreen(mc, title));
+		//?} else {
+		//: mc.createWorldOpenFlows().loadLevel(title, world);
+		//?}
 	}
 
 	/** The game is closing: give the player's own settings back and say goodbye. */
@@ -43,7 +68,11 @@ public final class ChatLinkClientCore {
 		}
 	}
 
+	//? if >=26.1 {
 	public static void drawHud(GuiGraphicsExtractor g) {
+	//?} else {
+	//: public static void drawHud(GuiGraphics g) {
+	//?}
 		StatusHud.draw(g);
 	}
 
@@ -63,7 +92,17 @@ public final class ChatLinkClientCore {
 				};
 			}
 			if (method.isDefault()) return java.lang.reflect.InvocationHandler.invokeDefault(proxy, method, args);
-			if (args != null && args.length > 0 && args[0] instanceof GuiGraphicsExtractor g) drawHud(g);
+			// The graphics argument is first, except for NeoForge's IGuiOverlay before 1.20.5 (gui first).
+			if (args != null) for (Object arg : args) {
+				//? if >=26.1 {
+				if (arg instanceof GuiGraphicsExtractor g) {
+				//?} else {
+				//: if (arg instanceof GuiGraphics g) {
+				//?}
+					drawHud(g);
+					break;
+				}
+			}
 			return null;
 		});
 	}

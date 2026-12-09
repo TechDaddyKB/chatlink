@@ -3,7 +3,6 @@ package dev.chatlink.core.protocol;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.google.gson.Strictness;
 import com.google.gson.stream.JsonReader;
 
 import java.io.StringReader;
@@ -50,10 +49,11 @@ public final class TolerantParser {
 		return new Command(cmd.trim().toLowerCase(Locale.ROOT), args, raw);
 	}
 
+	@SuppressWarnings("deprecation")
 	private static Map<String, String> strictish(String text) {
 		try {
 			JsonReader reader = new JsonReader(new StringReader(text));
-			reader.setStrictness(Strictness.LENIENT);
+			reader.setLenient(true); // setStrictness needs Gson 2.11, newer than older Minecraft ships
 			JsonElement el = JsonParser.parseReader(reader);
 			if (!el.isJsonObject()) return null;
 			Map<String, String> out = new LinkedHashMap<>();

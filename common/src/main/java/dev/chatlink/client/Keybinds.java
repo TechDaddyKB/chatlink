@@ -12,7 +12,11 @@ import java.util.List;
 
 /** Panic pause (F8), clear chat mobs (F9) and revive (unbound). Each loader registers these. */
 public final class Keybinds {
-	public static final KeyMapping.Category CATEGORY = new KeyMapping.Category(Identifier.fromNamespaceAndPath("chatlink", "main"));
+	//? if >=1.21.9 {
+	public static final KeyMapping.Category CATEGORY = new KeyMapping.Category(dev.chatlink.compat.Mc.id("chatlink", "main"));
+	//?} else {
+	//: public static final String CATEGORY = "key.categories.chatlink";
+	//?}
 	public static final KeyMapping PANIC = new KeyMapping("key.chatlink.panic", InputConstants.KEY_F8, CATEGORY);
 	public static final KeyMapping CLEAR_MOBS = new KeyMapping("key.chatlink.clear_mobs", InputConstants.KEY_F9, CATEGORY);
 	public static final KeyMapping REVIVE = new KeyMapping("key.chatlink.revive", InputConstants.UNKNOWN.getValue(), CATEGORY);
@@ -46,6 +50,10 @@ public final class Keybinds {
 	}
 
 	private static void say(Minecraft mc, String text) {
+		//? if >=26.1 {
 		if (mc.player != null) mc.player.sendSystemMessage(Component.literal("§6[ChatLink]§r " + text));
+		//?} else {
+		//: if (mc.player != null) mc.player.displayClientMessage(Component.literal("§6[ChatLink]§r " + text), false);
+		//?}
 	}
 }

@@ -256,7 +256,7 @@ public final class ChatLinkRuntime implements Transport.Listener {
 
 	private void pumpWallClock() {
 		ChatLinkServer s = active;
-		if (s != null && s.server.isPaused()) s.server.execute(() -> {
+		if (s != null && dev.chatlink.compat.Mc.isPaused(s.server)) s.server.execute(() -> {
 			if (active == s) s.router.expireWaiting();
 		});
 	}

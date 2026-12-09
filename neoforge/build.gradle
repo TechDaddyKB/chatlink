@@ -29,3 +29,17 @@ sourceSets.configureEach {
 		configurations.matching { it.name == variant }.configureEach { attributes { attribute(loaderAttribute, 'neoforge') } }
 	}
 }
+
+// NeoForge before 20.5 (Minecraft 1.20.4) reads META-INF/mods.toml, with "mandatory = true"
+// instead of 'type = "required"', and mixin configs from the jar manifest.
+if (dev.chatlink.build.VersionBlocks.compare(minecraft_version as String, '1.20.5') < 0) {
+	processResources {
+		filesMatching('META-INF/neoforge.mods.toml') {
+			name = 'mods.toml'
+			filter { String line -> line.replace('type = "required"', 'mandatory = true') }
+		}
+	}
+	jar {
+		manifest.attributes('MixinConfigs': "${mod_id}.mixins.json")
+	}
+}

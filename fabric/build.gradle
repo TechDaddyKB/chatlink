@@ -1,7 +1,12 @@
 plugins {
 	id 'chatlink-loader'
-	id 'net.fabricmc.fabric-loom' version '1.19.7'
+	id 'net.fabricmc.fabric-loom' version '1.19.7' apply false
+	id 'net.fabricmc.fabric-loom-remap' version '1.19.7' apply false
 }
+
+// Obfuscated Minecraft (before 26.1) is remapped from Mojang's names to Fabric's intermediary names.
+apply plugin: obfuscated ? 'net.fabricmc.fabric-loom-remap' : 'net.fabricmc.fabric-loom'
+def mod = { String c -> obfuscated ? 'mod' + c.capitalize() : c }
 
 repositories {
 	maven { name = 'Terraformers'; url = 'https://maven.terraformersmc.com/releases/' }
@@ -9,11 +14,12 @@ repositories {
 
 dependencies {
 	minecraft "com.mojang:minecraft:${minecraft_version}"
-	implementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
-	implementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+	if (obfuscated) mappings loom.officialMojangMappings()
+	"${mod('implementation')}" "net.fabricmc:fabric-loader:${fabric_loader_version}"
+	"${mod('implementation')}" "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
 	// Optional at runtime: adds the settings button to Mod Menu's list.
-	compileOnly "com.terraformersmc:modmenu:${modmenu_version}"
-	localRuntime "com.terraformersmc:modmenu:${modmenu_version}"
+	"${mod('compileOnly')}"("com.terraformersmc:modmenu:${modmenu_version}") { transitive = false }
+	"${mod('localRuntime')}"("com.terraformersmc:modmenu:${modmenu_version}") { transitive = false }
 }
 
 loom {

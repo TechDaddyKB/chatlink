@@ -22,7 +22,7 @@ class EffectQueueTest {
 		EffectQueue again = new EffectQueue(f);
 		assertEquals(2, again.size());
 		assertEquals("tnt", again.snapshot().get(1).effect);
-		assertTrue(again.remove(again.snapshot().getFirst()));
+		assertTrue(again.remove(again.snapshot().get(0)));
 		assertEquals(1, new EffectQueue(f).size());
 		assertEquals(1, again.clear());
 		assertEquals(0, new EffectQueue(f).size());

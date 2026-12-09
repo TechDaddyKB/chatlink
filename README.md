@@ -2,7 +2,7 @@
 
 **Let your Twitch chat play Minecraft with you, and put your run's stats on stream.**
 
-ChatLink is a client-side mod for **Minecraft 26.1 – 26.4** on **Fabric, Quilt, NeoForge and
+ChatLink is a client-side mod for **Minecraft 1.20 – 26.4** on **Fabric, Quilt, NeoForge and
 Forge**. It connects to your stream bot over a WebSocket and does two jobs:
 
 1. **Stats out.** It reports deaths, days since your last death, your longest streak, kills for
@@ -86,18 +86,21 @@ did it), revive, new in-game day, new record streak, boss kill, advancement, pau
 
 ## Requirements and install
 
-- Minecraft **26.1, 26.1.1, 26.1.2, 26.2, 26.3 or 26.4** (Java 25, which the game already uses).
+- Minecraft **1.20 to 26.4**: every release from 1.20 through 1.21.11, and 26.1 to 26.4. The Java
+  version is whatever your game already uses (17, 21 or 25).
 - One of these loaders:
 
 | Loader | Needs | Download |
 |---|---|---|
-| **Fabric** | Fabric Loader 0.18.4+ and **Fabric API** | `chatlink-fabric-<mc>-<version>.jar` |
-| **Quilt** | Quilt Loader 0.31+ and **Fabric API** (Quilt has no API of its own for 26.x) | the **Fabric** jar |
-| **NeoForge** | NeoForge for that Minecraft version | `chatlink-neoforge-<mc>-<version>.jar` |
-| **Forge** | Forge for that Minecraft version | `chatlink-forge-<mc>-<version>.jar` |
+| **Fabric** | Fabric Loader and **Fabric API** for your Minecraft version | `chatlink-fabric-<mc range>-<version>.jar` |
+| **Quilt** | Quilt Loader and **Fabric API** | the **Fabric** jar |
+| **NeoForge** | NeoForge for your Minecraft version | `chatlink-neoforge-<mc range>-<version>.jar` |
+| **Forge** | Forge for your Minecraft version | `chatlink-forge-<mc range>-<version>.jar` |
 
-- Pick the jar whose `<mc>` matches your Minecraft version exactly. A name ending in `-beta`
-  means the loader itself only has beta builds for that version.
+- One jar often covers several Minecraft versions: `chatlink-fabric-1.21.2-1.21.4-0.3.0.jar` runs
+  on 1.21.2, 1.21.3 and 1.21.4. Pick the jar whose range includes your version; the support
+  table below lists them. A name ending in `-beta` means it was built against a beta build of
+  that loader.
 - Optional: **Mod Menu** (Fabric/Quilt) adds a settings button to the mod list. NeoForge and Forge
   have one in their own Mods screen. `/chatlink config` opens the settings anywhere.
 - A bot with a WebSocket server: Cuebot, Streamer.bot or your own.
@@ -112,28 +115,54 @@ survival); multiplayer servers are planned.
 
 ### Where it runs
 
-Tested in a real game client with ChatLink 0.2.0 (`tools/test-all.sh`): every loader and version
-below loads the mod, applies its mixins, draws the status line, and passes the smoke checks
-(join snapshot, channel-point and bits effects, mob spawns, stat requests, broken JSON, tier
-refusal). The full Fabric game test (every effect, reconnects, all revive modes, hardcore and
-survival worlds) passes on every version.
+Every jar was tested in a real production game of each loader, installed with that loader's own
+installer or profile (`tools/test-prod.py`), on every Minecraft version its range covers, 91
+runs in all. Each run checks that the mod loads, applies its mixins and draws the status line,
+and passes the smoke checks: join snapshot, channel-point and bits effects, mob spawns, stat
+requests, broken JSON and tier refusal. The full Fabric game test (every effect, reconnects, all
+revive modes, hardcore and survival worlds) also passes on 26.x.
 
-| Minecraft | Fabric | Quilt | NeoForge | Forge |
-|---|---|---|---|---|
-| 26.1 | ✅ | ✅ | ✅ beta¹ | ✅ beta¹ |
-| 26.1.1 | ✅ | not tested² | ✅ beta¹ | ✅ beta¹ |
-| 26.1.2 | ✅ | not tested² | ✅ | ✅ |
-| 26.2 | ✅ | ✅ | ✅ | ✅ |
-| 26.3 | ✅ | ✅ | ✅ | ✅ |
-| 26.4 | ✅ | — ³ | ✅ beta¹ | — ⁴ |
+The cells name the jar to download (`chatlink-<loader>-<cell>-0.3.0.jar`):
 
-1. The loader only has beta builds for this version, so the jar is marked `-beta`.
-2. Quilt Loader runs the Fabric jar; only 26.1, 26.2 and 26.3 were tried (Quilt Loader 0.31.0-beta.6).
-3. Quilt Loader does not list 26.4 yet.
-4. Forge has no build for 26.4 yet.
+| Minecraft | Fabric and Quilt¹ | NeoForge | Forge |
+|---|---|---|---|
+| 1.20, 1.20.1 | `1.20-1.20.1` | —² | `1.20-1.20.1-beta`⁵ |
+| 1.20.2 | `1.20.2` | —³ | `1.20.2` |
+| 1.20.3 | `1.20.3-1.20.4` | —³ | `1.20.3-1.20.4-beta`⁵ |
+| 1.20.4 | `1.20.3-1.20.4` | `1.20.4` | `1.20.3-1.20.4-beta`⁵ |
+| 1.20.5 | `1.20.5-1.20.6` | —³ | —⁴ |
+| 1.20.6 | `1.20.5-1.20.6` | `1.20.6` | `1.20.6` |
+| 1.21 | `1.21-1.21.1` | `1.21-1.21.1` | `1.21-beta`⁵ |
+| 1.21.1 | `1.21-1.21.1` | `1.21-1.21.1` | `1.21.1` |
+| 1.21.2 | `1.21.2-1.21.4` | `1.21.2-1.21.4-beta`⁵ | —⁴ |
+| 1.21.3, 1.21.4 | `1.21.2-1.21.4` | `1.21.2-1.21.4-beta`⁵ | `1.21.3-1.21.4` |
+| 1.21.5 | `1.21.5` | `1.21.5` | `1.21.5` |
+| 1.21.6, 1.21.7 | `1.21.6-1.21.8` | `1.21.6-1.21.8-beta`⁵ | `1.21.6-1.21.7-beta`⁵ |
+| 1.21.8 | `1.21.6-1.21.8` | `1.21.6-1.21.8-beta`⁵ | `1.21.8` |
+| 1.21.9, 1.21.10 | `1.21.9-1.21.10` | `1.21.9-1.21.10-beta`⁵ | `1.21.9-1.21.10-beta`⁵ |
+| 1.21.11 | `1.21.11` | `1.21.11` | `1.21.11` |
+| 26.1, 26.1.1 | `26.1-26.1.2` | `26.1-26.1.1-beta`⁵ | `26.1-26.1.2-beta`⁵ |
+| 26.1.2 | `26.1-26.1.2` | `26.1.2` | `26.1-26.1.2-beta`⁵ |
+| 26.2 | `26.2` | `26.2` | `26.2` |
+| 26.3 | `26.3` | `26.3` | `26.3` |
+| 26.4 | `26.4` (Fabric only¹) | `26.4-beta`⁵ | —⁴ |
 
-On 26.4, `/chatlink test` has no tab completion for effect names (26.4 only allows its own
-suggestion types); the command itself works.
+1. Quilt runs the Fabric jar; tested with Quilt Loader 0.30.2 and Fabric API on every version
+   except 26.4, which Quilt Loader does not list yet.
+2. NeoForge for 1.20.1 is a fork of Forge and loads Forge mods: use the Forge jar (not tested).
+3. No NeoForge build: ChatLink's build tool (ModDevGradle) does not support NeoForge 1.20.2, the
+   1.20.5 beta cannot be downloaded for building, and 1.20.3 only ever had a short-lived beta.
+4. Forge has no build for this Minecraft version.
+5. Built against a beta of that loader, marked `-beta`. A range jar can be built on a beta and
+   also cover later stable versions (it was tested on each of them).
+
+Notes:
+- On Forge before 1.20.6 (which still uses SRG names), ChatLink ships without mixins and uses
+  Forge's own events instead; it behaves the same.
+- On Forge 1.21, 1.21.6 and 1.21.7, which have no HUD layer event, the status line is drawn
+  together with the chat overlay.
+- On 26.4, `/chatlink test` has no tab completion for effect names (26.4 only allows its own
+  suggestion types); the command itself works.
 
 ---
 
@@ -497,11 +526,12 @@ Things the protocol already supports:
 git clone https://github.com/TechDaddyKB/chatlink.git
 cd chatlink
 ./gradlew collectJars              # Minecraft 26.3, every loader → dist/
-./gradlew collectJars -Pmc=26.1.2  # another version (one of versions/*.properties)
+./gradlew collectJars -Pmc=1.21.1  # another version (one of versions/*.properties)
 tools/build-all.sh                 # every loader for every version → dist/
 ```
 
 Gradle runs itself on Java 25 and downloads one if needed; starting it with any Java 17+ is fine.
+It also downloads the Java 17 or 21 that older Minecraft versions compile against.
 Every push to GitHub builds all jars; pushing a tag such as `v0.2.0` publishes them as a release
 ([workflow](.github/workflows/build.yml)).
 
@@ -509,13 +539,17 @@ Every push to GitHub builds all jars; pushing a tag such as `v0.2.0` publishes t
 |---|---|
 | `./gradlew :common:test` | Unit tests (command parser, bits queue) |
 | `./gradlew :fabric:runClient` / `:neoforge:runClient` / `:forge:runClient` | A development copy of the game with ChatLink (add `-Pmc=...` for another version) |
-| `tools/smoke-test.sh <loader> <mc>` | Real client of that loader, straight into a world, against a mock bot: join snapshot, channel-point and bits effects, mob spawns, stat requests, broken JSON, tier refusal, both mixins applied, status line drawn |
-| `tools/test-all.sh --gametest` | The smoke test for every loader on every version, plus the full Fabric game test per version |
+| `python3 tools/prod_smoke.py <loader> <mc> --jar <jar> ...` | One built jar in a real, production game of that loader (installed from the official installer or profile), straight into a world, against a mock bot: join snapshot, channel-point and bits effects, mob spawns, stat requests, broken JSON, tier refusal, mixins applied, status line drawn |
+| `python3 tools/test-prod.py` | `prod_smoke.py` for every jar in `dist/` on every Minecraft version its range covers, on Fabric, Quilt, NeoForge and Forge |
+| `tools/test-all.sh --gametest` | `build-all.sh`, then `test-prod.py`, plus the full Fabric game test on the 26.x versions |
+| `tools/smoke-test.sh <loader> <mc>` | The same smoke checks in a development copy of the game (26.x) |
 | `./gradlew :fabric:runClientGameTest` | Full end-to-end test: hardcore and survival worlds, every effect, the bits queue, reconnects, all revive modes |
 | `./gradlew :fabric:runClientGameTest -PliveCuebot` | A hardcore world connected to a real bot on `ws://127.0.0.1:9000/` for a few minutes, so you can fire the bot's test actions at it |
-| `python3 tools/quilt_smoke.py <mc> --loader <quilt> --fabric-api <ver> --jar <fabric jar> --java <java25>` | The smoke test on Quilt Loader |
 
-On Linux, run the game tests under `xvfb-run -a` to keep the windows hidden.
+On Linux the game tests need `xvfb-run`; their windows stay on a hidden display and they make no
+sound. The first run downloads each game version and loader once (into `build/prod/`); a test
+world is generated with that version's vanilla server (superflat, its EULA accepted for that
+throwaway server).
 
 Code layout:
 
@@ -525,6 +559,13 @@ Code layout:
 - `fabric/`, `neoforge/`, `forge/`: a few small classes each that pass the loader's events to
   `ChatLinkHooks`. `fabric/src/gametest` holds the end-to-end test.
 - `versions/`: one file per Minecraft version with the loader and API versions to build against.
+  `fabric_jar_from=1.21.2` (or `neoforge_`/`forge_jar_from`) means that loader's jar for this
+  version is the one built for 1.21.2, so one jar covers the range.
+- One source tree serves every version. Code that differs is in `//? if >=1.21.2 {` blocks (the
+  lines that are off are commented with `//:`), and class or method renames are listed in
+  `version-renames.txt`. The build switches both for the version it compiles; sources are kept
+  in the form for the default version (`mc=` in `gradle.properties`); after editing blocks, run
+  `./gradlew versionBlocksNormalize`. Most differences live in `compat/Mc.java`.
 - `cuebot/`: the Cuebot actions and their C# step. `tools/`: mock bot and test scripts.
 
 Issues and pull requests are welcome.
@@ -533,7 +574,7 @@ Issues and pull requests are welcome.
 
 ## Limits and status
 
-- **Version 0.2.0.** Minecraft 26.1 – 26.4 on Fabric, Quilt, NeoForge and Forge (see [Where it runs](#where-it-runs)).
+- **Version 0.3.0.** Minecraft 1.20 – 26.4 on Fabric, Quilt, NeoForge and Forge (see [Where it runs](#where-it-runs)).
 - **Single-player only.** On a multiplayer server the mod does nothing yet; server support is planned.
 - Tested end to end with Cuebot 1.1.0. Not yet tested alongside every popular mod; Sodium, Iris,
   Lithium and C2ME are expected to be fine but report anything odd.

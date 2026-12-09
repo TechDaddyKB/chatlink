@@ -1,5 +1,6 @@
 package dev.chatlink.server.stats;
 
+import dev.chatlink.compat.Mc;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -14,7 +15,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.core.component.DataComponents;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -37,7 +37,7 @@ public final class StatTracker {
 	}
 
 	public static long day(MinecraftServer server) {
-		return Math.max(0, server.overworld().getOverworldClockTime() / 24000L);
+		return Math.max(0, Mc.dayTime(server) / 24000L);
 	}
 
 	public static long daysSinceDeath(RunData d, long day) {
@@ -114,15 +114,16 @@ public final class StatTracker {
 
 		// --- travel (vanilla stores centimetres)
 		long total = 0;
-		Object[][] dist = {
-			{"walk", Stats.WALK_ONE_CM}, {"sprint", Stats.SPRINT_ONE_CM}, {"crouch", Stats.CROUCH_ONE_CM},
-			{"swim", Stats.SWIM_ONE_CM}, {"walk_on_water", Stats.WALK_ON_WATER_ONE_CM}, {"walk_under_water", Stats.WALK_UNDER_WATER_ONE_CM},
-			{"climb", Stats.CLIMB_ONE_CM}, {"fall", Stats.FALL_ONE_CM}, {"fly", Stats.FLY_ONE_CM},
-			{"elytra", Stats.AVIATE_ONE_CM}, {"boat", Stats.BOAT_ONE_CM}, {"horse", Stats.HORSE_ONE_CM},
-			{"minecart", Stats.MINECART_ONE_CM}, {"pig", Stats.PIG_ONE_CM}, {"strider", Stats.STRIDER_ONE_CM},
-			{"happy_ghast", Stats.HAPPY_GHAST_ONE_CM}, {"nautilus", Stats.NAUTILUS_ONE_CM}};
-		for (Object[] e : dist) {
-			int cm = custom(s, (Identifier) e[1]);
+		// Vanilla's ids (minecraft:<name>_one_cm); stats a version lacks (happy ghast before 1.21.6,
+		// nautilus before 1.21.11) read 0, so every key is always present.
+		String[][] dist = {
+			{"walk", "walk"}, {"sprint", "sprint"}, {"crouch", "crouch"}, {"swim", "swim"},
+			{"walk_on_water", "walk_on_water"}, {"walk_under_water", "walk_under_water"}, {"climb", "climb"},
+			{"fall", "fall"}, {"fly", "fly"}, {"elytra", "aviate"}, {"boat", "boat"}, {"horse", "horse"},
+			{"minecart", "minecart"}, {"pig", "pig"}, {"strider", "strider"}, {"happy_ghast", "happy_ghast"},
+			{"nautilus", "nautilus"}};
+		for (String[] e : dist) {
+			int cm = customByName(s, e[1] + "_one_cm");
 			total += cm;
 			m.put("dist_" + e[0] + "_m", cm / 100);
 		}
@@ -221,7 +222,7 @@ public final class StatTracker {
 			for (EntityType<?> t : BuiltInRegistries.ENTITY_TYPE) {
 				if (!t.canSummon() || !t.isEnabled(server.getWorldData().enabledFeatures())) continue;
 				try {
-					var e = t.create(level, net.minecraft.world.entity.EntitySpawnReason.LOAD);
+					var e = dev.chatlink.compat.Mc.create(t, level);
 					if (e instanceof net.minecraft.world.entity.Mob) found.add(t);
 					if (e != null) e.discard();
 				} catch (Throwable ignored) {
@@ -237,7 +238,7 @@ public final class StatTracker {
 	private static int[] advancements(MinecraftServer server, ServerPlayer p) {
 		int done = 0, total = 0;
 		for (AdvancementHolder h : server.getAdvancements().getAllAdvancements()) {
-			if (h.value().display().isEmpty()) continue;
+			if (dev.chatlink.compat.Compat.advancementDisplay(h).isEmpty()) continue;
 			total++;
 			if (p.getAdvancements().getOrStartProgress(h).isDone()) done++;
 		}
@@ -248,7 +249,7 @@ public final class StatTracker {
 		if (foodItems == null) {
 			List<Item> l = new ArrayList<>();
 			for (Item i : BuiltInRegistries.ITEM) {
-				if (i.components().has(DataComponents.FOOD)) l.add(i);
+				if (dev.chatlink.compat.Mc.isFood(i)) l.add(i);
 			}
 			foodItems = l;
 		}
@@ -257,6 +258,11 @@ public final class StatTracker {
 
 	private static int custom(ServerStatsCounter s, Identifier id) {
 		return s.getValue(Stats.CUSTOM, id);
+	}
+
+	private static int customByName(ServerStatsCounter s, String name) {
+		Identifier id = dev.chatlink.compat.Mc.id("minecraft", name);
+		return net.minecraft.core.registries.BuiltInRegistries.CUSTOM_STAT.containsKey(id) ? custom(s, id) : 0;
 	}
 
 	public static Object num(double v) {

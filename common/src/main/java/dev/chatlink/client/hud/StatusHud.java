@@ -4,7 +4,11 @@ import dev.chatlink.ChatLinkRuntime;
 import dev.chatlink.core.ChatLinkConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+//? if >=26.1 {
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+//?} else {
+//: import net.minecraft.client.gui.GuiGraphics;
+//?}
 
 import java.util.ArrayList;
 import java.util.List;
@@ -19,7 +23,11 @@ public final class StatusHud {
 
 	private static boolean announced;
 
+	//? if >=26.1 {
 	public static void draw(GuiGraphicsExtractor g) {
+	//?} else {
+	//: public static void draw(GuiGraphics g) {
+	//?}
 		ChatLinkRuntime rt = ChatLinkRuntime.get();
 		Minecraft mc = Minecraft.getInstance();
 		if (rt == null || !rt.config.hudEnabled || mc.player == null) return;
@@ -70,7 +78,11 @@ public final class StatusHud {
 		g.fill(x - 2, y - 2, x + w + 2, y + h - 1, 0x80000000);
 		int ly = y;
 		for (Line l : lines) {
+			//? if >=26.1 {
 			g.text(font, l.text(), x, ly, l.color(), true);
+			//?} else {
+			//: g.drawString(font, l.text(), x, ly, l.color(), true);
+			//?}
 			ly += font.lineHeight + 1;
 		}
 		if (!announced) {

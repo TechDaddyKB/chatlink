@@ -76,6 +76,6 @@ final class SpawnEffects {
 	static EntityType<?> entity(String path) {
 		Identifier id = Identifier.tryParse(path.contains(":") ? path : "minecraft:" + path);
 		if (id == null || !BuiltInRegistries.ENTITY_TYPE.containsKey(id)) return null;
-		return BuiltInRegistries.ENTITY_TYPE.getValue(id);
+		return dev.chatlink.compat.Mc.byId(BuiltInRegistries.ENTITY_TYPE, id);
 	}
 }

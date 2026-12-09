@@ -1,0 +1,14 @@
+# Whole-word renames for older Minecraft versions, applied by the build (see build-logic
+# VersionBlocks). The source uses the newest name; "<condition>: newest => older".
+<1.21.11: Identifier => ResourceLocation
+<1.21.11: .identifier() => .location()
+<1.21.11: net.minecraft.world.entity.animal.golem.IronGolem => net.minecraft.world.entity.animal.IronGolem
+<1.21.9: invertMouseY() => invertYMouse()
+<1.21.5: .snapTo( => .moveTo(
+<1.21.2: EntitySpawnReason => MobSpawnType
+<1.21.2: .getMaxY() => .getMaxBuildHeight()
+<1.21.2: .getMinY() => .getMinBuildHeight()
+<1.20.5: .getDefaultMaxStackSize() => .getMaxStackSize()
+<1.20.5: .getSpawnAABB( => .getAABB(
+<1.20.5: .igniteForSeconds( => .setSecondsOnFire(
+<1.20.2: AdvancementHolder => Advancement

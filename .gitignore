@@ -49,3 +49,6 @@ remappedSrc/
 runs/
 build/
 dist/
+
+# Java package dev.chatlink.build (build logic), not a build output folder.
+!build-logic/src/main/groovy/dev/chatlink/build/

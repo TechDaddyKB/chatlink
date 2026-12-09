@@ -1,5 +1,6 @@
 package dev.chatlink.server;
 
+import dev.chatlink.compat.Mc;
 import dev.chatlink.ChatLinkRuntime;
 import dev.chatlink.core.ChatLinkConfig;
 import dev.chatlink.core.protocol.Msg;
@@ -83,9 +84,13 @@ public final class ChatLinkServer {
 		if (players.isEmpty()) return null;
 		var host = server.getSingleplayerProfile();
 		if (host != null) {
+			//? if >=1.21.9 {
 			for (ServerPlayer p : players) if (Objects.equals(p.getGameProfile().id(), host.id())) return p;
+			//?} else {
+			//: for (ServerPlayer p : players) if (Objects.equals(p.getGameProfile().getId(), host.getId())) return p;
+			//?}
 		}
-		return players.getFirst();
+		return players.get(0);
 	}
 
 	public boolean isTracked(Entity e) {
@@ -306,7 +311,7 @@ public final class ChatLinkServer {
 	public void onKilledOther(Entity killer, LivingEntity killed) {
 		if (!isTracked(killer)) return;
 		String id = EntityType.getKey(killed.getType()).toString();
-		if (killed.entityTags().contains(ChatMobs.TAG_MOB)) {
+		if (Mc.tags(killed).contains(ChatMobs.TAG_MOB)) {
 			run.chatMobsKilled++;
 			dirty = true;
 		}
@@ -319,12 +324,12 @@ public final class ChatLinkServer {
 
 	public void onAdvancement(ServerPlayer p, AdvancementHolder holder) {
 		if (!isTracked(p)) return;
-		var display = holder.value().display();
+		var display = dev.chatlink.compat.Compat.advancementDisplay(holder);
 		if (display.isEmpty()) return;
 		run.lastAdv = dev.chatlink.compat.Compat.advancementTitle(display.get()).getString();
 		dirty = true;
 		send(Msg.of("event").put("event", "advancement").put("name", run.lastAdv)
-			.put("id", holder.id().toString()).put("kind", dev.chatlink.compat.Compat.advancementKind(display.get())));
+			.put("id", dev.chatlink.compat.Compat.advancementId(holder)).put("kind", dev.chatlink.compat.Compat.advancementKind(display.get())));
 		flushSoon();
 	}
 

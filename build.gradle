@@ -7,8 +7,8 @@ tasks.register('collectJars', Copy) {
 	subprojects.findAll { it.name != 'common' }.each { p ->
 		dependsOn("${p.path}:build")
 		from(p.layout.buildDirectory.dir('libs')) {
-			include "${mod_id}-${p.name}-${minecraft_version}-*.jar"
-			exclude '*-sources.jar', '*-javadoc.jar', '*-dev.jar'
+			include "${mod_id}-${p.name}-${p.mc_label}-${p.version}.jar"
+			exclude '*-sources.jar', '*-javadoc.jar', '*-dev.jar', '*-unobfuscated.jar'
 		}
 	}
 	into(layout.projectDirectory.dir('dist'))

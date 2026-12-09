@@ -1,5 +1,6 @@
 {
 	"key.category.chatlink.main": "ChatLink",
+	"key.categories.chatlink": "ChatLink",
 	"key.chatlink.panic": "Pause / resume chat effects",
 	"key.chatlink.clear_mobs": "Remove chat mobs",
 	"key.chatlink.revive": "Revive (chat revive mode)"

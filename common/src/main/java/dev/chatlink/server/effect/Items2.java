@@ -37,7 +37,7 @@ final class Items2 {
 	static Item item(String id) {
 		Identifier key = Identifier.tryParse(id.trim().toLowerCase(Locale.ROOT));
 		if (key == null) return null;
-		Item item = BuiltInRegistries.ITEM.getValue(key);
+		Item item = dev.chatlink.compat.Mc.byId(BuiltInRegistries.ITEM, key);
 		return item == null || item == Items.AIR ? null : item;
 	}
 

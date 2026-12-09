@@ -1,96 +1,56 @@
 package dev.chatlink.client;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.toasts.ToastManager;
 import net.minecraft.client.gui.screens.Screen;
-
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.Holder;
+import net.minecraft.sounds.SoundEvent;
 
 /**
- * Client API differences between Minecraft 26.x versions: up to 26.2 the open screen and the
- * toast manager live on Minecraft itself (mc.screen, getToastManager()); from 26.3 on Gui
- * (mc.gui.screen(), toastManager()). Looked up once by name.
+ * Client calls that moved between Minecraft versions (switched per version at build time): the
+ * open screen and the toasts live on Minecraft up to 26.1.2 and on Gui from 26.2; the toast holder
+ * is ToastComponent before 1.21.2; forUI takes a volume from 26.4.
  */
 public final class ClientCompat {
-	private static Field screenField;
-	private static Method screenGetter;
-	private static Method setScreen;
-	private static Object setScreenOnGui; // non-null when setScreen lives on Gui
-	private static Method toasts;
-	private static boolean toastsOnGui;
-	private static boolean ready;
-
 	private ClientCompat() {
 	}
 
-	private static synchronized void init(Minecraft mc) {
-		if (ready) return;
-		try {
-			screenField = Minecraft.class.getField("screen");
-		} catch (NoSuchFieldException e) {
-			screenGetter = method(mc.gui.getClass(), "screen");
-		}
-		setScreen = method(Minecraft.class, "setScreen", Screen.class);
-		if (setScreen == null) {
-			setScreen = method(mc.gui.getClass(), "setScreen", Screen.class);
-			setScreenOnGui = Boolean.TRUE;
-		}
-		toasts = method(Minecraft.class, "getToastManager");
-		if (toasts == null) {
-			toasts = method(mc.gui.getClass(), "toastManager");
-			toastsOnGui = true;
-		}
-		ready = true;
-	}
-
 	public static Screen screen(Minecraft mc) {
-		init(mc);
-		try {
-			return (Screen) (screenField != null ? screenField.get(mc) : screenGetter.invoke(mc.gui));
-		} catch (ReflectiveOperationException e) {
-			return null;
-		}
+		//? if >=26.2 {
+		return mc.gui.screen();
+		//?} else {
+		//: return mc.screen;
+		//?}
 	}
 
 	public static void setScreen(Minecraft mc, Screen screen) {
-		init(mc);
-		try {
-			setScreen.invoke(setScreenOnGui != null ? mc.gui : mc, screen);
-		} catch (ReflectiveOperationException ignored) {
-		}
+		//? if >=26.2 {
+		mc.gui.setScreen(screen);
+		//?} else {
+		//: mc.setScreen(screen);
+		//?}
 	}
 
-	public static ToastManager toasts(Minecraft mc) {
-		init(mc);
-		try {
-			return (ToastManager) toasts.invoke(toastsOnGui ? mc.gui : mc);
-		} catch (ReflectiveOperationException e) {
-			return null;
-		}
+	//? if >=26.2 {
+	public static net.minecraft.client.gui.components.toasts.ToastManager toasts(Minecraft mc) {
+		return mc.gui.toastManager();
 	}
+	//?} elif >=1.21.2 {
+	//: public static net.minecraft.client.gui.components.toasts.ToastManager toasts(Minecraft mc) {
+		//: return mc.getToastManager();
+	//: }
+	//?} else {
+	//: public static net.minecraft.client.gui.components.toasts.ToastComponent toasts(Minecraft mc) {
+		//: return mc.getToasts();
+	//: }
+	//?}
 
-	/**
-	 * A UI sound at the given pitch: forUI(Holder, pitch) up to 26.3, forUI(Holder, volume, pitch)
-	 * from 26.4.
-	 */
-	public static net.minecraft.client.resources.sounds.SimpleSoundInstance uiSound(net.minecraft.core.Holder<net.minecraft.sounds.SoundEvent> sound, float pitch) {
-		Class<?> c = net.minecraft.client.resources.sounds.SimpleSoundInstance.class;
-		try {
-			Method m = method(c, "forUI", net.minecraft.core.Holder.class, float.class, float.class);
-			if (m != null) return (net.minecraft.client.resources.sounds.SimpleSoundInstance) m.invoke(null, sound, 1.0f, pitch);
-			m = method(c, "forUI", net.minecraft.core.Holder.class, float.class);
-			return (net.minecraft.client.resources.sounds.SimpleSoundInstance) m.invoke(null, sound, pitch);
-		} catch (ReflectiveOperationException | NullPointerException e) {
-			return null;
-		}
-	}
-
-	private static Method method(Class<?> c, String name, Class<?>... args) {
-		try {
-			return c.getMethod(name, args);
-		} catch (NoSuchMethodException e) {
-			return null;
-		}
+	/** A UI sound at the given pitch. */
+	public static SimpleSoundInstance uiSound(Holder<SoundEvent> sound, float pitch) {
+		//? if >=26.4 {
+		//: return SimpleSoundInstance.forUI(sound, 1.0f, pitch);
+		//?} else {
+		return SimpleSoundInstance.forUI(sound, pitch);
+		//?}
 	}
 }

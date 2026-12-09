@@ -23,10 +23,44 @@ def versionProps = new Properties()
 versionFile.withInputStream { versionProps.load(it) }
 
 includeBuild('build-logic')
-include('common', 'fabric', 'neoforge')
-if (versionProps.getProperty('forge_version')) include('forge')
+// One jar can cover several Minecraft versions: a version file with fabric_jar_from=1.21.9 (or
+// neoforge_/forge_jar_from) says that loader's jar for it is the one built for 1.21.9. Building
+// 1.21.9 then names its jar for the whole range and declares the range in the mod metadata.
+def cmp = { String a, String b ->
+	def pa = a.tokenize('.').collect { it as int }, pb = b.tokenize('.').collect { it as int }
+	for (int i = 0; i < Math.max(pa.size(), pb.size()); i++) {
+		int x = i < pa.size() ? pa[i] : 0, y = i < pb.size() ? pb[i] : 0
+		if (x != y) return x <=> y
+	}
+	0
+}
+def allVersions = file('versions').list().findAll { it.endsWith('.properties') }.collect { it - '.properties' }
+def propsOf = { String v -> def p = new Properties(); file("versions/${v}.properties").withInputStream { p.load(it) }; p }
+def ranges = [:]
+['fabric', 'neoforge', 'forge'].each { l ->
+	def covered = ([mc] + allVersions.findAll { propsOf(it).getProperty("${l}_jar_from") == mc }).unique().sort(cmp)
+	def lo = covered.first(), hi = covered.last()
+	ranges[l] = [
+		label : lo == hi ? lo : "${lo}-${hi}",
+		fabric: lo == hi ? lo : ">=${lo} <=${hi}",
+		maven : lo == hi ? "[${lo}]" : "[${lo},${hi}]",
+		list  : covered.join(','),
+	]
+}
+def builds = { String l, String key -> versionProps.getProperty(key) && !versionProps.getProperty("${l}_jar_from") }
+include('common')
+if (builds('fabric', 'fabric_api_version')) include('fabric')
+if (builds('neoforge', 'neoforge_version')) include('neoforge')
+if (builds('forge', 'forge_version')) include('forge')
 
 gradle.beforeProject { p ->
 	p.ext.minecraft_version = mc
 	versionProps.each { k, v -> p.ext.set(k as String, v) }
+	def r = ranges[p.name] ?: ranges.fabric
+	p.ext.set('mc_label', r.label)
+	p.ext.set('mc_range_fabric', r.fabric)
+	p.ext.set('mc_range_maven', r.maven)
+	p.ext.set('mc_list', r.list)
+	// Minecraft before 26.1 ships obfuscated: Fabric remaps, Forge before 1.20.6 runs on SRG names.
+	p.ext.set('obfuscated', !(mc ==~ /^2\d\..*/))
 }

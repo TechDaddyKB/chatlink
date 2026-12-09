@@ -1,6 +1,5 @@
 package dev.chatlink.server.effect;
 
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -22,7 +21,7 @@ final class InventoryEffects {
 
 	static void register() {
 		EffectRegistry.simple("shuffle_hotbar", INVENTORY, Tier.ANNOYING, "Shuffle the hotbar", c -> {
-			shuffle(c, 0, Inventory.SELECTION_SIZE);
+			shuffle(c, 0, 9); // the hotbar
 			return Outcome.done("shuffled your hotbar");
 		});
 
@@ -33,7 +32,7 @@ final class InventoryEffects {
 
 		EffectRegistry.simple("drop_held", INVENTORY, Tier.ANNOYING, "Throw the held item", c -> {
 			Inventory inv = c.player.getInventory();
-			int slot = inv.getSelectedSlot();
+			int slot = dev.chatlink.compat.Mc.selectedSlot(inv);
 			ItemStack s = inv.getItem(slot);
 			if (s.isEmpty()) return Outcome.fail("nothing_held");
 			inv.setItem(slot, ItemStack.EMPTY);
@@ -44,7 +43,7 @@ final class InventoryEffects {
 
 		EffectRegistry.simple("swap_hands", INVENTORY, Tier.HARMLESS, "Swap main hand and off-hand", c -> {
 			Inventory inv = c.player.getInventory();
-			int slot = inv.getSelectedSlot();
+			int slot = dev.chatlink.compat.Mc.selectedSlot(inv);
 			ItemStack main = inv.getItem(slot);
 			ItemStack off = inv.getItem(Inventory.SLOT_OFFHAND);
 			inv.setItem(slot, off);
@@ -74,7 +73,7 @@ final class InventoryEffects {
 			if (s.isEmpty()) return Outcome.fail("nothing_held");
 			String name = EffectContext.cleanText(c.cmd.get("name", c.cmd.msg()), 40);
 			if (name.isEmpty()) name = c.viewer + " was here";
-			s.set(DataComponents.CUSTOM_NAME, Component.literal(name));
+			dev.chatlink.compat.Mc.setName(s, Component.literal(name));
 			return Outcome.done("renamed your item to \"" + name + "\"");
 		});
 

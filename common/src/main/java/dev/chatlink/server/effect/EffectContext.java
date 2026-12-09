@@ -31,7 +31,7 @@ public final class EffectContext {
 	public EffectContext(MinecraftServer server, ServerPlayer player, Command cmd, ChatLinkConfig cfg, RunData run, ClientBridge client) {
 		this.server = server;
 		this.player = player;
-		this.level = player.level();
+		this.level = (net.minecraft.server.level.ServerLevel) player.level();
 		this.cmd = cmd;
 		this.cfg = cfg;
 		this.run = run;

@@ -60,6 +60,19 @@ public final class ChatLinkHooks {
 		if (s != null) s.onJoin(p);
 	}
 
+	/** For join events that fire before the player is in the player list: handled at the end of this tick. */
+	public static void playerJoinedLater(ServerPlayer p) {
+		synchronized (LATER) {
+			LATER.add(() -> playerJoined(p));
+		}
+	}
+
+	/** An advancement was earned (from a loader event where the advancement mixin is not used). */
+	public static void advancementEarned(ServerPlayer p, net.minecraft.advancements.AdvancementHolder advancement) {
+		ChatLinkServer s = of(p);
+		if (s != null) s.onAdvancement(p, advancement);
+	}
+
 	/** After a respawn. {@code alive} is true when leaving the End, which is not a death. */
 	public static void playerRespawned(ServerPlayer newPlayer, boolean alive) {
 		if (alive) return;

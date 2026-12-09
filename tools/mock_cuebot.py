@@ -154,14 +154,18 @@ def matches(msg, spec):
     return True
 
 
+cursor = 0
+
+
 async def wait_for(spec, timeout=120):
-    global inbox_event
-    start = len(inbox)
+    """Waits for a message after the one the previous wait matched (so nothing that arrived early is missed)."""
+    global inbox_event, cursor
     deadline = time.time() + timeout
     while time.time() < deadline:
-        for m in inbox[start:]:
-            if matches(m, spec):
-                return m
+        for i in range(cursor, len(inbox)):
+            if matches(inbox[i], spec):
+                cursor = i + 1
+                return inbox[i]
         inbox_event = asyncio.Event()
         try:
             await asyncio.wait_for(inbox_event.wait(), timeout=max(0.1, deadline - time.time()))

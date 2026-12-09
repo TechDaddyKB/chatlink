@@ -1,7 +1,6 @@
 package dev.chatlink.server.effect;
 
 import net.minecraft.core.Holder;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -11,7 +10,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.ItemLore;
 
 import java.util.List;
 import java.util.Locale;
@@ -57,7 +55,7 @@ final class GiftEffects {
 			c -> c.tier,
 			c -> {
 				ItemStack stack = (ItemStack) c.target;
-				if (c.cfg.feedbackGiftLore) stack.set(DataComponents.LORE, new ItemLore(List.of(Component.literal("Gift from " + c.viewer))));
+				if (c.cfg.feedbackGiftLore) dev.chatlink.compat.Mc.setLore(stack, List.of(Component.literal("Gift from " + c.viewer)));
 				String desc = Items2.describe(stack);
 				Items2.give(c.player, stack);
 				return Outcome.done("gave " + desc);
@@ -115,15 +113,15 @@ final class GiftEffects {
 				EntityType<?> type = (EntityType<?>) c.target;
 				var spawned = ChatMobs.spawn(c, type, 1, ChatMobs.TAG_GIFT, false);
 				if (spawned.isEmpty()) return Outcome.fail("spawn_failed");
-				if (spawned.getFirst() instanceof TamableAnimal pet) pet.tame(c.player);
-				spawned.getFirst().setCustomName(Component.literal(c.viewer));
+				if (spawned.get(0) instanceof TamableAnimal pet) pet.tame(c.player);
+				spawned.get(0).setCustomName(Component.literal(c.viewer));
 				return Outcome.done("gave you a pet " + type.getDescription().getString());
 			}));
 
 		EffectRegistry.simple("golem", GIFT, Tier.HELPFUL, "An iron golem bodyguard named after the viewer", c -> {
 			var spawned = ChatMobs.spawn(c, dev.chatlink.compat.Compat.<net.minecraft.world.entity.animal.golem.IronGolem>entity("iron_golem"), 1, ChatMobs.TAG_GIFT, false);
 			if (spawned.isEmpty()) return Outcome.fail("spawn_failed");
-			IronGolem g = spawned.getFirst();
+			IronGolem g = spawned.get(0);
 			g.setPlayerCreated(true);
 			g.setCustomName(Component.literal(c.viewer));
 			return Outcome.done("sent an iron golem bodyguard");
@@ -147,7 +145,7 @@ final class GiftEffects {
 	static Holder<MobEffect> mobEffect(String name) {
 		Identifier id = Identifier.tryParse(name.contains(":") ? name : "minecraft:" + name);
 		if (id == null) return null;
-		return BuiltInRegistries.MOB_EFFECT.get(id).map(r -> (Holder<MobEffect>) r).orElse(null);
+		return dev.chatlink.compat.Mc.holder(BuiltInRegistries.MOB_EFFECT, id).orElse(null);
 	}
 
 	@SuppressWarnings("unchecked")
@@ -155,7 +153,7 @@ final class GiftEffects {
 		Holder<MobEffect> h = (Holder<MobEffect>) c.target;
 		int secs = c.seconds(defaultSeconds);
 		int amp = Math.max(0, Math.min(2, c.cmd.getInt("level", 1) - 1));
-		c.player.addEffect(new MobEffectInstance(h, secs * 20, amp));
+		c.player.addEffect(dev.chatlink.compat.Mc.effect(h, secs * 20, amp));
 		String name = h.value().getDisplayName().getString();
 		return Outcome.timed(name + (amp > 0 ? " " + (amp + 1) : "") + " for " + secs + "s", secs);
 	}

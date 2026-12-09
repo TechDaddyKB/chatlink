@@ -1,5 +1,6 @@
 package dev.chatlink.server.effect;
 
+import dev.chatlink.compat.Mc;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -43,7 +44,7 @@ public final class ChatMobs {
 	/** Viewer who caused this entity (also follows projectiles to their owner), or null. */
 	public static String viewerOf(Entity e) {
 		if (e == null) return null;
-		for (String t : e.entityTags()) {
+		for (String t : Mc.tags(e)) {
 			if (t.startsWith(VIEWER_PREFIX)) return t.substring(VIEWER_PREFIX.length());
 		}
 		return null;
@@ -51,7 +52,7 @@ public final class ChatMobs {
 
 	public static boolean isChat(Entity e) {
 		if (e == null) return false;
-		var tags = e.entityTags();
+		var tags = Mc.tags(e);
 		return tags.contains(TAG_MOB) || tags.contains(TAG_CHAOS);
 	}
 
@@ -79,7 +80,7 @@ public final class ChatMobs {
 		int n = 0;
 		for (ServerLevel level : server.getAllLevels()) {
 			for (Entity e : level.getAllEntities()) {
-				if (e.isAlive() && e.entityTags().contains(TAG_MOB)) n++;
+				if (e.isAlive() && Mc.tags(e).contains(TAG_MOB)) n++;
 			}
 		}
 		return n;
@@ -89,7 +90,7 @@ public final class ChatMobs {
 		List<Entity> doomed = new ArrayList<>();
 		for (ServerLevel level : server.getAllLevels()) {
 			for (Entity e : level.getAllEntities()) {
-				if (e.isAlive() && (e.entityTags().contains(TAG_MOB) || e.entityTags().contains(TAG_CHAOS))) doomed.add(e);
+				if (e.isAlive() && (Mc.tags(e).contains(TAG_MOB) || Mc.tags(e).contains(TAG_CHAOS))) doomed.add(e);
 			}
 		}
 		doomed.forEach(Entity::discard);

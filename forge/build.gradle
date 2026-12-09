@@ -1,14 +1,19 @@
 plugins {
 	id 'chatlink-loader'
 	id 'net.minecraftforge.gradle' version '7.0.41'
+	id 'net.minecraftforge.renamer' version '1.2.0' apply false
 }
+
+// Forge before 1.20.6 runs on SRG names: the jar is renamed to them (renamer), and it ships no
+// mixins there (ChatLinkForge uses Forge events instead), so no refmap is needed.
+def srg = dev.chatlink.build.VersionBlocks.compare(minecraft_version as String, '1.20.6') < 0
 
 minecraft {
 	runs {
 		configureEach {
 			workingDir = layout.projectDirectory.dir('runs/client')
 			// The jar names its mixin config in the manifest (MixinConfigs); the dev client has no jar.
-			args '--mixin.config', "${mod_id}.mixins.json"
+			if (!srg) args '--mixin.config', "${mod_id}.mixins.json"
 		}
 		register('client') {
 			// tools/smoke-test.sh: start straight in a world.
@@ -26,11 +31,20 @@ repositories {
 
 dependencies {
 	implementation minecraft.dependency("net.minecraftforge:forge:${minecraft_version}-${forge_version}")
-	annotationProcessor 'net.minecraftforge:eventbus-validator:7.0.6'
+	// Checks EventBus 7 usage at compile time (Forge 1.21.6 and later).
+	if (dev.chatlink.build.VersionBlocks.compare(minecraft_version as String, '1.21.6') >= 0) annotationProcessor 'net.minecraftforge:eventbus-validator:7.0.6'
 }
 
 jar {
-	manifest.attributes('MixinConfigs': "${mod_id}.mixins.json")
+	if (!srg) manifest.attributes('MixinConfigs': "${mod_id}.mixins.json")
+}
+
+if (srg) {
+	apply plugin: 'net.minecraftforge.renamer'
+	jar { archiveClassifier = 'unobfuscated' }
+	renamer.mappings.from minecraft.dependency.toSrgFile
+	renamer.classes(tasks.named('jar', Jar)) { archiveClassifier = '' }
+	tasks.named('assemble') { dependsOn 'renameJar' }
 }
 
 def loaderAttribute = Attribute.of('dev.chatlink.loader', String)

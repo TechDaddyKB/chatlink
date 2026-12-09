@@ -18,6 +18,11 @@ public interface ClientBridge {
 		return false;
 	}
 
+	/** Whether single-player is paused (asked only on versions whose server cannot tell, before 1.20.3). */
+	default boolean gamePaused() {
+		return false;
+	}
+
 	/** Whether the player has a screen open (inventory, chest, pause menu). */
 	default boolean inMenu() {
 		return false;

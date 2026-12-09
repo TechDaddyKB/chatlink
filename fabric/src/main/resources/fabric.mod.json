@@ -20,8 +20,8 @@
 	},
 	"mixins": ["chatlink.mixins.json"],
 	"depends": {
-		"fabricloader": ">=0.18.4",
-		"minecraft": "${minecraft_version}",
+		"fabricloader": ">=0.14.21",
+		"minecraft": "${mc_range_fabric}",
 		"java": ">=${java_version}",
 		"fabric-api": "*"
 	},

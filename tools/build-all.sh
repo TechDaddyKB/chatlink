@@ -14,7 +14,7 @@ fi
 failed=()
 for mc in "${versions[@]}"; do
 	echo "=== Minecraft $mc"
-	if ! ./gradlew collectJars -Pmc="$mc" --console=plain -q; then
+	if ! ./gradlew collectJars -Pmc="$mc" --console=plain -q ${REBUILD:+--rerun-tasks}; then
 		failed+=("$mc")
 	fi
 done

@@ -10,15 +10,12 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
-import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
-import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerWakeUpEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /** NeoForge: game events → ChatLinkHooks. */
 @Mod(ChatLink.MOD_ID)
@@ -31,7 +28,13 @@ public final class ChatLinkNeoForge {
 			// Once per save, not once per dimension.
 			if (e.getLevel() instanceof ServerLevel level && level == level.getServer().overworld()) ChatLinkHooks.beforeSave(level.getServer());
 		});
-		bus.addListener((ServerTickEvent.Post e) -> ChatLinkHooks.serverTick(e.getServer()));
+		//? if >=1.20.5 {
+		bus.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Post e) -> ChatLinkHooks.serverTick(e.getServer()));
+		//?} else {
+		//: bus.addListener((net.neoforged.neoforge.event.TickEvent.ServerTickEvent e) -> {
+			//: if (e.phase == net.neoforged.neoforge.event.TickEvent.Phase.END) ChatLinkHooks.serverTick(e.getServer());
+		//: });
+		//?}
 
 		bus.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
 			if (e.getEntity() instanceof ServerPlayer p) ChatLinkHooks.playerJoined(p);
@@ -46,12 +49,25 @@ public final class ChatLinkNeoForge {
 		bus.addListener(EventPriority.LOWEST, (LivingDeathEvent e) -> {
 			if (!e.isCanceled() && !e.getEntity().level().isClientSide()) ChatLinkHooks.afterDeath(e.getEntity(), e.getSource());
 		});
-		bus.addListener((LivingIncomingDamageEvent e) -> {
+		//? if >=1.21 {
+		bus.addListener((net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent e) -> {
 			if (!e.getEntity().level().isClientSide() && !ChatLinkHooks.allowDamage(e.getEntity(), e.getSource())) e.setCanceled(true);
 		});
-		bus.addListener((LivingDamageEvent.Post e) -> {
-			if (!e.getEntity().level().isClientSide()) ChatLinkHooks.afterDamage(e.getEntity(), e.getSource(), damageTaken(e));
+		bus.addListener((net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post e) -> {
+			//? if >=26.1.2 {
+			if (!e.getEntity().level().isClientSide()) ChatLinkHooks.afterDamage(e.getEntity(), e.getSource(), e.getInflictedDamage());
+			//?} else {
+			//: if (!e.getEntity().level().isClientSide()) ChatLinkHooks.afterDamage(e.getEntity(), e.getSource(), e.getNewDamage());
+			//?}
 		});
+		//?} else {
+		//: bus.addListener((net.neoforged.neoforge.event.entity.living.LivingAttackEvent e) -> {
+			//: if (!e.getEntity().level().isClientSide() && !ChatLinkHooks.allowDamage(e.getEntity(), e.getSource())) e.setCanceled(true);
+		//: });
+		//: bus.addListener(EventPriority.LOWEST, (net.neoforged.neoforge.event.entity.living.LivingDamageEvent e) -> {
+			//: if (!e.getEntity().level().isClientSide()) ChatLinkHooks.afterDamageLater(e.getEntity(), e.getSource(), e.getAmount());
+		//: });
+		//?}
 		bus.addListener((PlayerEvent.PlayerChangedDimensionEvent e) -> {
 			if (e.getEntity() instanceof ServerPlayer p) ChatLinkHooks.changedDimension(p);
 		});
@@ -59,17 +75,10 @@ public final class ChatLinkNeoForge {
 			if (!e.getEntity().level().isClientSide()) ChatLinkHooks.stoppedSleeping(e.getEntity());
 		});
 		bus.addListener((RegisterCommandsEvent e) -> ChatLinkHooks.registerCommands(e.getDispatcher()));
+		//? if <1.20.5 {
+		//: // No client-only @Mod entry point before NeoForge 20.5.
+		//: if (net.neoforged.fml.loading.FMLEnvironment.dist == net.neoforged.api.distmarker.Dist.CLIENT) new ChatLinkNeoForgeClient(modBus, container);
+		//?}
 		ChatLink.LOG.info("ChatLink loaded (NeoForge)");
-	}
-
-	/** getInflictedDamage() in stable NeoForge 26.x, getNewDamage() in the 26.1.x betas. */
-	private static float damageTaken(LivingDamageEvent.Post e) {
-		for (String name : new String[]{"getInflictedDamage", "getNewDamage"}) {
-			try {
-				return (float) LivingDamageEvent.Post.class.getMethod(name).invoke(e);
-			} catch (ReflectiveOperationException ignored) {
-			}
-		}
-		return e.getOriginalDamage();
 	}
 }

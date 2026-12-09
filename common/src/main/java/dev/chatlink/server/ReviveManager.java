@@ -6,7 +6,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.portal.TeleportTransition;
 
 import java.util.Locale;
 
@@ -24,6 +23,8 @@ public final class ReviveManager {
 	private String pendingBy = "";
 	private long invulnerableUntil;
 	private boolean reviveNextTick;
+	/** AUTO revive: make sure the respawned player is in survival on the next tick. */
+	private boolean survivalNextTick;
 
 	ReviveManager(ChatLinkServer s) {
 		this.s = s;
@@ -35,6 +36,13 @@ public final class ReviveManager {
 
 	/** Every server tick. */
 	public void tick() {
+		if (survivalNextTick) {
+			// The respawn mixin normally prevents hardcore's spectator switch; where mixins are not
+			// used (Forge before 1.20.6) the switch happens and is undone here.
+			survivalNextTick = false;
+			ServerPlayer p = s.player();
+			if (p != null && p.isSpectator()) p.setGameMode(GameType.SURVIVAL);
+		}
 		if (!reviveNextTick) return;
 		reviveNextTick = false;
 		ServerPlayer p = s.player();
@@ -80,7 +88,10 @@ public final class ReviveManager {
 			return;
 		}
 		switch (cfg().reviveMode) {
-			case AUTO -> finishRevive(p, "auto", "auto");
+			case AUTO -> {
+				survivalNextTick = true;
+				finishRevive(p, "auto", "auto");
+			}
 			case CHAT -> {
 				if (pendingRevive) {
 					// Vanilla switches to spectator right after this event; revive on the next tick.
@@ -113,9 +124,7 @@ public final class ReviveManager {
 	}
 
 	private void doRevive(ServerPlayer p, String by) {
-		TeleportTransition back = p.findRespawnPositionAndUseSpawnBlock(false, TeleportTransition.DO_NOTHING);
-		ServerPlayer moved = p.teleport(back);
-		ServerPlayer target = moved != null ? moved : p;
+		ServerPlayer target = dev.chatlink.compat.Mc.toRespawnPoint(p);
 		target.setGameMode(GameType.SURVIVAL);
 		target.setHealth(Math.max(1, Math.min(target.getMaxHealth(), cfg().reviveHealth)));
 		finishRevive(target, "chat", by);
@@ -127,8 +136,7 @@ public final class ReviveManager {
 		p.resetFallDistance();
 		p.setDeltaMovement(0, 0, 0);
 		if (p.getY() < p.level().getMinY() + 1) {
-			TeleportTransition back = p.findRespawnPositionAndUseSpawnBlock(false, TeleportTransition.DO_NOTHING);
-			p.teleport(back);
+			dev.chatlink.compat.Mc.toRespawnPoint(p);
 		}
 		invulnerableUntil = s.now() + cfg().reviveInvulnerableSeconds * 20L;
 	}

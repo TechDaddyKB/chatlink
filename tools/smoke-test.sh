@@ -11,6 +11,8 @@ set -u
 # The game prefers Wayland when it can see it; that would put the window on the real desktop.
 unset WAYLAND_DISPLAY
 export XDG_SESSION_TYPE=x11
+# No sound from test games: OpenAL Soft's silent output.
+export ALSOFT_DRIVERS=null
 loader=${1:?loader: fabric, neoforge or forge}
 mc=${2:-$(grep '^mc=' gradle.properties | cut -d= -f2)}
 cd "$(dirname "$0")/.."
@@ -37,7 +39,7 @@ fi
 # first; either would stop quick play. Turn them off before launching.
 mkdir -p "$run"
 touch "$run/options.txt"
-for kv in onboardAccessibility:false tutorialStep:none narrator:0 pauseOnLostFocus:false; do
+for kv in onboardAccessibility:false tutorialStep:none narrator:0 pauseOnLostFocus:false soundCategory_master:0.0; do
 	key=${kv%%:*}
 	if grep -q "^$key:" "$run/options.txt"; then sed -i "s/^$key:.*/$kv/" "$run/options.txt"; else echo "$kv" >> "$run/options.txt"; fi
 done
@@ -61,7 +63,7 @@ game=$!
 # Wait for the script, but stop early if the game crashed or exited.
 result=1
 while kill -0 $mock 2>/dev/null; do
-	if ! kill -0 $game 2>/dev/null || grep -q 'Crash report saved' "$log.game.log" 2>/dev/null; then
+	if ! kill -0 $game 2>/dev/null || grep -Eqi 'crash report saved|crash report has been saved|Crashed!' "$log.game.log" 2>/dev/null; then
 		echo "the game crashed or exited early (see $log.game.log)"
 		kill $mock 2>/dev/null
 		break

@@ -334,7 +334,7 @@ public final class CommandRouter {
 	private String notReady() {
 		ServerPlayer p = s.player();
 		if (p == null) return "no_player";
-		if (s.server.isPaused()) return "game_paused";
+		if (dev.chatlink.compat.Mc.isPaused(s.server)) return "game_paused";
 		if (p.isDeadOrDying() || p.isRemoved() || s.run().awaitingRevive || p.isSpectator()) return "player_dead";
 		if (cfg().waitWhileInMenus && rt().bridge().inMenu()) return "in_menu";
 		return null;

@@ -25,7 +25,10 @@ import java.util.Locale;
  * so the live-mob cap, "clear chat mobs" and kill attribution keep working after a reload.
  */
 public final class ChatMobs {
-	/** Hostile and passive mobs spawned by chat: counted by the cap and removed by clear. */
+	/**
+	 * Hostile and passive mobs spawned by chat: counted by the cap and removed by clear, until the
+	 * player tames one (then it's theirs; see {@link #isLiveChatMob}).
+	 */
 	public static final String TAG_MOB = "chatlink.mob";
 	/** Pets and golems given by chat: never removed by clear. */
 	public static final String TAG_GIFT = "chatlink.gift";
@@ -53,7 +56,7 @@ public final class ChatMobs {
 	public static boolean isChat(Entity e) {
 		if (e == null) return false;
 		var tags = Mc.tags(e);
-		return tags.contains(TAG_MOB) || tags.contains(TAG_CHAOS);
+		return (tags.contains(TAG_MOB) || tags.contains(TAG_CHAOS)) && !Mc.hasOwner(e);
 	}
 
 	public static <T extends Entity> List<T> spawn(EffectContext ctx, EntityType<T> type, int count, String tag, boolean targetPlayer) {
@@ -76,11 +79,16 @@ public final class ChatMobs {
 		return out;
 	}
 
+	/** A living chat mob that still counts as chat's: not one the player has since tamed. */
+	public static boolean isLiveChatMob(Entity e) {
+		return e.isAlive() && Mc.tags(e).contains(TAG_MOB) && !Mc.hasOwner(e);
+	}
+
 	public static int countLive(MinecraftServer server) {
 		int n = 0;
 		for (ServerLevel level : server.getAllLevels()) {
 			for (Entity e : level.getAllEntities()) {
-				if (e.isAlive() && Mc.tags(e).contains(TAG_MOB)) n++;
+				if (isLiveChatMob(e)) n++;
 			}
 		}
 		return n;
@@ -90,7 +98,7 @@ public final class ChatMobs {
 		List<Entity> doomed = new ArrayList<>();
 		for (ServerLevel level : server.getAllLevels()) {
 			for (Entity e : level.getAllEntities()) {
-				if (e.isAlive() && (Mc.tags(e).contains(TAG_MOB) || Mc.tags(e).contains(TAG_CHAOS))) doomed.add(e);
+				if (e.isAlive() && isChat(e)) doomed.add(e);
 			}
 		}
 		doomed.forEach(Entity::discard);

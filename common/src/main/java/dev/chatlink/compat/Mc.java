@@ -179,6 +179,16 @@ public final class Mc {
 		//?}
 	}
 
+	/** True when a player owns this entity: a tamed wolf, cat, parrot, horse, llama, nautilus… */
+	public static boolean hasOwner(Entity e) {
+		if (!(e instanceof net.minecraft.world.entity.OwnableEntity o)) return false;
+		//? if >=1.21.5 {
+		return o.getOwnerReference() != null;
+		//?} else {
+		//: return o.getOwnerUUID() != null;
+		//?}
+	}
+
 	/** The entity's scoreboard tags (the ones /tag adds). */
 	public static Set<String> tags(Entity e) {
 		//? if >=26.1 {

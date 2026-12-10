@@ -312,7 +312,7 @@ public final class ChatLinkServer {
 	public void onKilledOther(Entity killer, LivingEntity killed) {
 		if (!isTracked(killer)) return;
 		String id = EntityType.getKey(killed.getType()).toString();
-		if (Mc.tags(killed).contains(ChatMobs.TAG_MOB)) {
+		if (Mc.tags(killed).contains(ChatMobs.TAG_MOB) && !Mc.hasOwner(killed)) {
 			run.chatMobsKilled++;
 			dirty = true;
 		}

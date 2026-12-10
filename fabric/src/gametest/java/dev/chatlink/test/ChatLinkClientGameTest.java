@@ -128,6 +128,34 @@ public class ChatLinkClientGameTest implements FabricClientGameTest {
 			check(chatMobs == 2, "2 chat mobs alive (got " + chatMobs + ")");
 			note("PASS spawn tier=low count=2");
 
+			// 4b. A chat mob the player tames is theirs: not counted, not removed by clear_mobs.
+			m = mock.mark();
+			mock.send("{\"cmd\":\"spawn_passive\",\"mob\":\"llama\",\"count\":2,\"viewer\":\"farmer\",\"redemptionId\":\"r2b\"}");
+			await(m, is("result", "redemptionId", "r2b", "status", "done"), 400, "spawn_passive llama done");
+			java.util.UUID tamedId = sp.getServer().computeOnServer(s -> {
+				ServerPlayer p = s.getPlayerList().getPlayers().getFirst();
+				for (net.minecraft.world.entity.Entity e : p.level().getAllEntities()) {
+					if (e instanceof net.minecraft.world.entity.animal.equine.Llama l && ChatMobs.isChat(l)) {
+						l.tameWithName(p);
+						return l.getUUID();
+					}
+				}
+				return null;
+			});
+			check(tamedId != null, "found a chat llama to tame");
+			chatMobs = sp.getServer().computeOnServer(ChatMobs::countLive);
+			check(chatMobs == 3, "tamed llama no longer counted: 3 chat mobs (got " + chatMobs + ")");
+			m = mock.mark();
+			mock.send("{\"cmd\":\"clear_mobs\",\"viewer\":\"mod\"}");
+			await(m, is("result", "effect", "clear_mobs", "status", "done"), 200, "clear_mobs done");
+			boolean tamedAlive = sp.getServer().computeOnServer(s -> {
+				net.minecraft.world.entity.Entity e = s.getPlayerList().getPlayers().getFirst().level().getEntity(tamedId);
+				return e != null && e.isAlive();
+			});
+			chatMobs = sp.getServer().computeOnServer(ChatMobs::countLive);
+			check(tamedAlive && chatMobs == 0, "clear_mobs kept the tamed llama and removed the rest (alive=" + tamedAlive + ", left=" + chatMobs + ")");
+			note("PASS tamed chat mob kept by clear_mobs");
+
 			// 5. A switched-off tier is refused (Cuebot refunds).
 			m = mock.mark();
 			mock.send("{\"cmd\":\"spawn\",\"tier\":\"boss\",\"viewer\":\"x\",\"redemptionId\":\"r3\"}");
